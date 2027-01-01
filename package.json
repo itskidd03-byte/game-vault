@@ -2,7 +2,7 @@
   "name": "game-vault",
   "private": true,
   "version": "1.0.0",
-  "description": "Game Vault: Vicious Consequences - 3D casino games with Casino and Tycoon modes, rigged human characters, themed room sets and animated models",
+  "description": "Game Vault: Vicious Consequences - 3D casino games with Casino and Tycoon modes, separate mode progress, rigged human characters, themed room sets and animated models",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3100",
