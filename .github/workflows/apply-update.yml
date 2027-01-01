@@ -1,0 +1,25 @@
+name: Apply update
+on:
+  push:
+    paths:
+      - 'pack2/ready'
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and apply archive
+        run: |
+          curl -fsSL -o /tmp/update.tar.xz "https://envs.sh/NZtxalBt.xz"
+          echo "ed2e7aed5af10d1fbfe0e0403bfa4e6b0edfa370384a2e5694dd4109a0774e35  /tmp/update.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/update.tar.xz -C .
+          rm -rf pack2
+      - name: Commit and push
+        run: |
+          git config user.name "vault-bot"
+          git config user.email "vault-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "Basement hub: walkable vault rooms and table interaction" || echo "nothing to commit"
+          git push
