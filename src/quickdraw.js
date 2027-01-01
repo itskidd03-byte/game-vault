@@ -110,7 +110,6 @@ export function mountQuickDraw(stage, ctx) {
       signal('TOO SLOW', 'lose');
       banner(`You drew in ${playerTime} ms. ${ui.gambler.short} fired in ${aiTime} ms.`);
       ctx.audio.sfx.lose?.();
-      ctx.record(gameId, false, 0);
       el(stage, 'qd-draw').disabled = true;
       finishLoss(`You drew in ${playerTime} ms. ${ui.gambler.short} beat you with ${aiTime} ms.`, { playerTime, aiTime });
     }

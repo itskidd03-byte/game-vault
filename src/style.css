@@ -349,3 +349,26 @@ body.is-touch .hub-hint { font-size: 10px; }
   .game-top { padding: 6px 10px; }
   .mg { padding: 8px; gap: 8px; }
 }
+
+/* ---------- Optional wager screen ---------- */
+.wager-screen { min-height: calc(100vh - 64px); display: grid; place-items: center; padding: 20px; }
+.wager-card {
+  width: min(560px, 94vw); padding: 26px 28px; border-radius: 18px;
+  background: linear-gradient(170deg, rgba(26, 19, 16, 0.97), rgba(10, 7, 7, 0.99));
+  border: 1px solid rgba(217, 165, 76, 0.38); box-shadow: 0 22px 60px rgba(0, 0, 0, 0.6);
+  display: flex; flex-direction: column; gap: 14px;
+}
+.wager-card .kicker { font-size: 10px; letter-spacing: 0.22em; color: var(--gold); font-weight: 800; }
+.wager-card h2 { margin: 0; font-size: clamp(24px, 4vw, 36px); letter-spacing: 0.06em; color: var(--gold-soft); }
+.wager-card p { margin: 0; color: #d9cdbd; font-size: 14px; line-height: 1.5; }
+.wager-balance { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: 10px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.08); font-size: 12px; letter-spacing: 0.12em; color: var(--muted); }
+.wager-balance b { color: var(--gold-soft); font-size: 20px; letter-spacing: 0.04em; }
+.wager-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.wager-opt { display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: center; min-height: 62px; padding: 9px 8px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(16, 12, 11, 0.85); color: var(--text); }
+.wager-opt b { font-size: 13px; letter-spacing: 0.08em; }
+.wager-opt small { font-size: 10px; color: var(--muted); }
+.wager-opt.active { border-color: var(--gold); background: rgba(120, 80, 20, 0.45); color: #fff3d6; }
+.wager-opt.active small { color: var(--gold-soft); }
+.wager-info { font-size: 12px; line-height: 1.5; color: #cfc2b1; min-height: 36px; padding: 10px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.28); }
+.wager-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.wager-card .xdisclaimer { font-size: 10px; color: var(--muted); }

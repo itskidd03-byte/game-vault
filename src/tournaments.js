@@ -1,4 +1,4 @@
-// EXPANSION 2 — TOURNAMENTS: six playable events with entry fees, prize pools and rankings.
+// EXPANSION 2 — TOURNAMENTS: six free playable events with prize pools and rankings.
 import {
   setupRoom, finishGame, state, el, randInt, pick, shuffle, clamp, makeBag,
   factQuestion, sequenceQuestion,
@@ -70,7 +70,7 @@ const puzzleduel = {
     const room = setupRoom(stage, ctx, gameId, {
       kicker: 'TOURNAMENTS · QUICK PUZZLE TABLE',
       text: 'Best of three quick puzzles. You and Cipher see the same question. First correct answer takes the round. First to two rounds takes the prize pool.',
-      rules: 'Entry fee is added to the pool. Tap the correct answer. A wrong answer gives the round to Cipher. The clock is short on higher difficulties.',
+      rules: 'Entry is free. Tap the correct answer. A wrong answer gives the round to Cipher. The clock is short on higher difficulties.',
       body: `<div class="x2-panel">
         ${statsBar(gameId, { pool: 'pd-pool' }, 'FIRST TO 2')}
         <div class="x2-stats"><span>ROUND <b id="pd-round">1</b></span><span>YOU <b id="pd-p">0</b> · CIPHER <b id="pd-a">0</b></span></div>

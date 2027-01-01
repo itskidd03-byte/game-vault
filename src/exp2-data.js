@@ -52,12 +52,12 @@ export const EXP2_GAME_INFO = {
   goldencoin: info('goldencoin', 'THE GOLDEN COIN', 350, 'Pick coins against the Mint. Find the one golden coin for the jackpot.'),
 
   // ---------------- TOURNAMENTS ----------------
-  puzzleduel: info('puzzleduel', 'PUZZLE DUEL', 250, 'Best of three quick puzzles. The first correct answer takes the round.', { fee: 30, pool: 180, earn: 'Entry $30 · winner takes the pool' }),
-  coinwars: info('coinwars', 'COIN WARS', 260, 'Four-player coin series: flips, high coin and drops. Most points wins.', { fee: 30, pool: 200, earn: 'Entry $30 · winner takes the pool' }),
-  brainvsbrain: info('brainvsbrain', 'BRAIN VS. BRAIN', 300, 'Five logic rounds against Cipher. Every correct answer scores.', { fee: 35, pool: 240, earn: 'Entry $35 · winner takes the pool' }),
-  vaultrace: info('vaultrace', 'THE VAULT RACE', 350, 'Race the Mint through five puzzles to unlock the shared prize vault.', { fee: 40, pool: 300, earn: 'Entry $40 · winner takes the pool' }),
+  puzzleduel: info('puzzleduel', 'PUZZLE DUEL', 250, 'Best of three quick puzzles. The first correct answer takes the round.', { fee: 0, pool: 180, earn: 'Free entry · winner takes the pool' }),
+  coinwars: info('coinwars', 'COIN WARS', 260, 'Four-player coin series: flips, high coin and drops. Most points wins.', { fee: 0, pool: 200, earn: 'Free entry · winner takes the pool' }),
+  brainvsbrain: info('brainvsbrain', 'BRAIN VS. BRAIN', 300, 'Five logic rounds against Cipher. Every correct answer scores.', { fee: 0, pool: 240, earn: 'Free entry · winner takes the pool' }),
+  vaultrace: info('vaultrace', 'THE VAULT RACE', 350, 'Race the Mint through five puzzles to unlock the shared prize vault.', { fee: 0, pool: 300, earn: 'Free entry · winner takes the pool' }),
   doubleorsolve: info('doubleorsolve', 'DOUBLE OR SOLVE', 250, 'Wager your cash on a hard puzzle. Solve it and double the stake.', { fee: 0, pool: 160, earn: 'Pick a wager · solve to double it' }),
-  survival: info('survival', 'SURVIVAL TOURNAMENT', 500, 'Eight contestants, randomized puzzle and coin rounds, one survivor.', { fee: 50, pool: 420, earn: 'Entry $50 · winner takes the pool' }),
+  survival: info('survival', 'SURVIVAL TOURNAMENT', 500, 'Eight contestants, randomized puzzle and coin rounds, one survivor.', { fee: 0, pool: 420, earn: 'Free entry · winner takes the pool' }),
   house: info('house', 'THE HOUSE', 5000, 'A mystery 16th game. It picks a random vault game, raises it to INSANE and pays a hidden jackpot.', { earn: 'Win: massive hidden jackpot' }),
 };
 

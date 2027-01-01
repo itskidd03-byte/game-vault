@@ -258,7 +258,6 @@ export function mountChess(stage, ctx) {
     let payout = 0;
     if (win === true) payout = PAYOUT;
     else if (win === null) payout = 20;
-    if (payout > 0) ctx.addMoney(payout, win === null ? 'Chess — draw' : 'Chess — win');
     ctx.record('chess', win, payout);
     sfx[win ? 'win' : 'lose']();
     if (win) setStatus('<b>CHECKMATE — YOU WIN.</b>');

@@ -90,6 +90,7 @@ let currentGame = null;
 let currentCleanup = null;
 let inGame = false;
 let entered = false;
+let wager = { stake: 0, armed: false };
 
 function toast(text, ms = 2100) {
   els.toast.textContent = text;
@@ -159,9 +160,7 @@ hub = createHub({
 });
 hub.setVaultListener((open) => {
   if (open) {
-    const save = state.getSave();
-    const all = save.built.poker && save.built.blackjack && save.built.sniper;
-    toast(all ? 'VAULT DOOR OPEN — the whole floor is built. Step out a legend.' : 'VAULT DOOR OPEN — keep your cash, or build more rooms.', 2800);
+    toast('VAULT DOOR OPEN — every room is free. Step out a legend.', 2800);
   } else {
     toast('VAULT DOOR CLOSED.', 1500);
   }
@@ -174,10 +173,9 @@ syncAll();
 function renderStartSave() {
   const save = state.getSave();
   if (save.entered) {
-    const built = ['poker', 'blackjack', 'sniper'].filter((id) => save.built[id]).length;
-    els.startSave.textContent = `SAVED PROGRESS: ${formatMoney(save.money)} cash · ${built}/3 rooms built · ${totalWins()} career wins`;
+    els.startSave.textContent = `SAVED PROGRESS: ${formatMoney(save.money)} cash · all rooms open · ${totalWins()} career wins`;
   } else {
-    els.startSave.textContent = 'Progress saves in this browser.';
+    els.startSave.textContent = 'You start with $50. Progress saves in this browser.';
   }
 }
 renderStartSave();
@@ -197,9 +195,7 @@ els.enter.addEventListener('click', () => {
   hub.enter();
   hub.refreshBoard(topWinners(5));
   syncAll();
-  const save = state.getSave();
-  const noneBuilt = !save.built.poker && !save.built.blackjack && !save.built.sniper;
-  toast(noneBuilt ? 'EMPTY VAULT FLOOR — sit at the CHESS TABLE and earn your first cash.' : 'WELCOME BACK TO THE VAULT.', 3000);
+  toast('WELCOME TO THE VAULT — ALL GAMES FREE · OPTIONAL WAGERS · START WITH $50.', 3200);
 });
 
 // ---------------- Select / build panel ----------------
@@ -289,7 +285,7 @@ function exp2PickerHtml(tab, exp2) {
   return `<div class="exp2-box">
     <h3>EVENT LEDGER</h3>
     <div class="exp2-sum">${rows}</div>
-    <p class="exp2-small">Entry fees grow each prize pool. A win takes the pool and resets it to the seed. THE HOUSE forces INSANE on a random Mind or Money room and pays 8× the room payout + ${formatMoney(4000)}.</p>
+    <p class="exp2-small">Free entry to every event. A win takes the pool and resets it to the seed. THE HOUSE forces INSANE on a random Mind or Money room and pays 8× the room payout + ${formatMoney(4000)}.</p>
   </div>`;
 }
 
@@ -326,15 +322,11 @@ function renderCards() {
   if (isExp2Tab) els.cards.appendChild(buildExp2Header(activeTab));
   for (const id of ids) {
     const info = GAME_INFO[id];
-    const open = state.isOpen(id);
-    const cost = info.cost;
     const card = document.createElement('div');
-    card.className = `gcard ${open ? '' : 'locked'}${selectHighlight === id ? ' highlight' : ''}`;
+    card.className = `gcard${selectHighlight === id ? ' highlight' : ''}`;
     card.style.borderColor = selectHighlight === id ? 'rgba(217,165,76,.85)' : '';
     card.style.boxShadow = selectHighlight === id ? '0 0 0 2px rgba(217,165,76,.55), 0 12px 30px rgba(0,0,0,.45)' : '';
     card.dataset.game = id;
-    const can = state.canBuild(id);
-    const shortfall = Math.max(0, cost - save.money);
     const g = gamblerFor(id);
     const isExpansion = EXPANSION_ORDER.includes(id);
     const isExp2 = EXP2_ORDER.includes(id);
@@ -343,13 +335,13 @@ function renderCards() {
     const best = isExp2 ? state.getBest(id) : null;
     let tag;
     if (isHouse) tag = 'MYSTERY · 16TH GAME · MASSIVE JACKPOT';
-    else if (isTourney) tag = `TOURNAMENT · ENTRY ${info.fee ? formatMoney(info.fee) : 'FREE'} · POOL ${formatMoney(state.tournamentPool(id))}`;
-    else if (isExp2) tag = `${MIND_ORDER.includes(id) ? 'MIND ROOM' : 'MONEY ROOM'} · ${g.short} · CLICK TO PLAY`;
-    else if (isExpansion) tag = `OPEN · UNDERGROUND ROOM · ${g.short}`;
-    else tag = open ? 'OPEN · CLICK TO PLAY' : id === 'chess' ? '' : can ? 'READY TO BUILD' : 'LOCKED ROOM';
+    else if (isTourney) tag = `TOURNAMENT · FREE ENTRY · POOL ${formatMoney(state.tournamentPool(id))}`;
+    else if (isExp2) tag = `${MIND_ORDER.includes(id) ? 'MIND ROOM' : 'MONEY ROOM'} · ${g.short} · FREE TO PLAY`;
+    else if (isExpansion) tag = `FREE TO PLAY · UNDERGROUND ROOM · ${g.short}`;
+    else tag = 'FREE TO PLAY · OPTIONAL WAGER';
     let req;
     if (isExp2) req = `${info.earn}${best ? ` · BEST ${best.score} (${String(best.difficulty).toUpperCase()})` : ' · NO RECORD YET'}${isHouse ? ' · FORCED INSANE · RANDOM ROOM' : ''}`;
-    else req = isExpansion ? info.earn : open ? info.earn : `BUILD COST: ${formatMoney(cost)}${shortfall > 0 ? ` · NEED ${formatMoney(shortfall)} MORE` : ' · YOU CAN BUILD IT'}`;
+    else req = `${info.earn} · OPTIONAL WAGER`;
     if (isExp2) card.classList.add('exp2-card');
     card.innerHTML = `
       <div class="g-tag">${tag}</div>
@@ -360,35 +352,22 @@ function renderCards() {
       <div class="g-actions"></div>
     `;
     const actions = card.querySelector('.g-actions');
-    if (open) {
-      const play = document.createElement('button');
-      play.type = 'button';
-      play.className = 'btn-primary';
-      play.textContent = isHouse ? 'ENTER THE HOUSE' : isTourney ? (info.fee ? `ENTER — ${formatMoney(info.fee)}` : 'PLACE WAGER') : 'PLAY';
-      play.dataset.action = 'play';
-      play.dataset.game = id;
-      play.addEventListener('click', () => { audio.sfx.click(); closeSelect(); openGame(id); });
-      actions.appendChild(play);
-      if (id === 'chess') {
-        actions.appendChild(helpBtn('How chess pays: win +$150, draw +$20. No consequence at this table.'));
-      } else if (isHouse) {
-        actions.appendChild(helpBtn('THE HOUSE picks a random Mind or Money room, forces INSANE difficulty and pays 8× the room payout + $4,000. You will not know the room until the doors open.'));
-      } else if (isTourney) {
-        actions.appendChild(helpBtn(info.desc + ` Entry: ${info.fee ? formatMoney(info.fee) : 'free wager'}. Current pool: ${formatMoney(state.tournamentPool(id))}.`));
-      } else {
-        actions.appendChild(helpBtn(info.desc + ' Win payout: ' + formatMoney(info.payout) + ' (scaled by difficulty). The gambler remembers you after the match.'));
-      }
+    const play = document.createElement('button');
+    play.type = 'button';
+    play.className = 'btn-primary';
+    play.textContent = isHouse ? 'ENTER THE HOUSE' : 'PLAY'; 
+    play.dataset.action = 'play';
+    play.dataset.game = id;
+    play.addEventListener('click', () => { audio.sfx.click(); closeSelect(); openGame(id); });
+    actions.appendChild(play);
+    if (id === 'chess') {
+      actions.appendChild(helpBtn('How chess pays: win +$150, draw +$20. No consequence at this table. Add an optional wager before you start.'));
+    } else if (isHouse) {
+      actions.appendChild(helpBtn('THE HOUSE picks a random Mind or Money room, forces INSANE difficulty and pays 8× the room payout + $4,000. Free to enter. Add an optional wager before the doors open.'));
+    } else if (isTourney) {
+      actions.appendChild(helpBtn(info.desc + ` Free entry. Optional wager at the table. Current pool: ${formatMoney(state.tournamentPool(id))}.`));
     } else {
-      const build = document.createElement('button');
-      build.type = 'button';
-      build.className = can ? 'btn-primary' : 'btn-outline';
-      build.textContent = can ? `BUILD ROOM — ${formatMoney(cost)}` : `NEED ${formatMoney(shortfall)} MORE`;
-      build.disabled = !can;
-      build.dataset.action = 'build';
-      build.dataset.game = id;
-      build.addEventListener('click', () => tryBuild(id));
-      actions.appendChild(build);
-      actions.appendChild(helpBtn(info.desc + ' Win payout: ' + formatMoney(info.payout) + '.'));
+      actions.appendChild(helpBtn(info.desc + ' Win payout: ' + formatMoney(info.payout) + ' (scaled by difficulty). Free to play. Add an optional wager before you start. The gambler remembers you after the match.'));
     }
     els.cards.appendChild(card);
   }
@@ -407,7 +386,6 @@ function helpBtn(text) {
 function renderVipPanel() {
   els.cols.classList.add('hidden');
   const save = state.getSave();
-  const unlocked = isVipUnlocked();
   const wins = totalWins();
   const board = topWinners(8);
   const legends = GAMBLERS.filter((g) => g.difficulty === 'legendary' || ['rook', 'hex', 'viper'].includes(g.id));
@@ -426,16 +404,15 @@ function renderVipPanel() {
     : '<div class="leader-empty">No VIP winners yet. The velvet rope is still closed.</div>';
   els.cards.innerHTML = `
     <div class="vip-panel">
-      <div class="vip-hero ${unlocked ? 'open' : 'locked'}">
+      <div class="vip-hero open">
         <div class="vip-hero-left">
-          <div class="kicker">${unlocked ? 'ACCESS GRANTED · LEGENDARY CIRCUIT' : 'ACCESS DENIED · VIP ROPE'}</div>
-          <h3>${unlocked ? 'WELCOME TO THE VIP LOUNGE' : 'THE VIP LOUNGE IS SEALED'}</h3>
-          <p>${unlocked ? 'You have earned the velvet rope. Sit at the private championship table against Madame Vey. Legendary opponents, rare cosmetics, a VIP leaderboard and a multi-game championship are open to you.' : `Win any 5 games anywhere in the vault to open the VIP section. Progress: ${wins} / ${VIP_WINS_REQUIRED} career wins.`}</p>
+          <div class="kicker">OPEN TO ALL · LEGENDARY CIRCUIT</div>
+          <h3>WELCOME TO THE VIP LOUNGE</h3>
+          <p>Every game is free to play. Sit at the private championship table against Madame Vey and add an optional wager before the first round. Legendary opponents, rare cosmetics, a VIP leaderboard and the multi-game championship are open to you.</p>
           <div class="vip-progress"><i style="width:${Math.min(100, (wins / VIP_WINS_REQUIRED) * 100)}%"></i></div>
           <div class="vip-hero-actions">
-            <button type="button" class="btn-primary" id="vip-play" ${unlocked ? '' : 'disabled'}>${unlocked ? 'ENTER VIP CHAMPIONSHIP · +$1,000' : `LOCKED · ${Math.max(0, VIP_WINS_REQUIRED - wins)} MORE WINS`}</button>
-            ${unlocked ? '' : '<button type="button" class="btn-outline gold" id="vip-go-exp">OPEN UNDERGROUND GAMES</button>'}
-            ${unlocked ? '<span class="vip-tag">LEGENDARY AI · PRIVATE TABLE · 3 ROUNDS · ONE LOSS ENDS THE RUN</span>' : ''}
+            <button type="button" class="btn-primary" id="vip-play">ENTER VIP CHAMPIONSHIP · +$1,000</button>
+            <span class="vip-tag">FREE PLAY · LEGENDARY AI · PRIVATE TABLE · 3 ROUNDS · ONE LOSS ENDS THE RUN</span>
           </div>
         </div>
         <div class="vip-crest-big">♛</div>
@@ -460,11 +437,8 @@ function renderVipPanel() {
   `;
   const play = els.cards.querySelector('#vip-play');
   if (play) play.addEventListener('click', () => {
-    if (!isVipUnlocked()) { toast(`VIP LOUNGE LOCKED — ${VIP_WINS_REQUIRED - totalWins()} more career wins needed.`, 2600); return; }
     audio.sfx.click(); closeSelect(); openGame('vipchampionship');
   });
-  const goExp = els.cards.querySelector('#vip-go-exp');
-  if (goExp) goExp.addEventListener('click', () => { audio.sfx.click(); setTab('expansion'); });
   els.cards.querySelectorAll('[data-cos]').forEach((b) => b.addEventListener('click', () => {
     audio.sfx.click();
     state.equipCosmetic(b.dataset.cos);
@@ -554,7 +528,7 @@ function renderCareer() {
     <div class="career-cell">CURRENT STREAK<b>${streak}</b></div>
     <div class="career-cell">BEST STREAK<b>${best}</b></div>
     <div class="career-cell">TOTAL EARNED<b>${formatMoney(earned)}</b></div>
-    <div class="career-cell">ROOMS BUILT<b>${['poker', 'blackjack', 'sniper'].filter((id) => save.built[id]).length} / 3</b></div>
+    <div class="career-cell">ROOMS OPEN<b>3 / 3</b></div>
     <div class="career-cell">INJURIES<b>${consequences.injuryCount()}</b></div>
     <div class="career-cell">HEALTH<b>${save.health} / ${save.maxHealth}</b></div>
   `;
@@ -596,30 +570,18 @@ function tryBuild(id) {
 
 function onStation(id) {
   if (!entered) return;
-  if (id === 'expansion') { openSelect(null, 'expansion'); toast('UNDERGROUND WING — 14 harder rooms. Pick a door. All rooms are open.', 3000); return; }
+  if (id === 'expansion') { openSelect(null, 'expansion'); toast('UNDERGROUND WING — 14 free rooms. Pick a door. Wagers are optional.', 3000); return; }
   if (id === 'medical') { openSelect(null, 'medical'); return; }
-  if (id === 'mind') { openSelect(null, 'mind'); toast('THE MIND ROOM — 15 puzzle tables, four difficulties and personal bests.', 3000); return; }
-  if (id === 'money') { openSelect(null, 'money'); toast('THE MONEY ROOM — 15 coin tables. Win to unlock rare coin designs.', 3000); return; }
-  if (id === 'events') { openSelect(null, 'events'); toast('TOURNAMENT FLOOR — entry fees grow the pools. THE HOUSE waits behind the last door.', 3200); return; }
+  if (id === 'mind') { openSelect(null, 'mind'); toast('THE MIND ROOM — 15 free puzzle tables, four difficulties and personal bests.', 3000); return; }
+  if (id === 'money') { openSelect(null, 'money'); toast('THE MONEY ROOM — 15 free coin tables. Win to unlock rare coin designs.', 3000); return; }
+  if (id === 'events') { openSelect(null, 'events'); toast('TOURNAMENT FLOOR — free entry. Optional wager. THE HOUSE waits behind the last door.', 3200); return; }
   if (id === 'vip') {
     openSelect(null, 'vip');
-    toast(isVipUnlocked() ? 'VIP LOUNGE OPEN — the velvet rope lifts.' : `VIP LOUNGE LOCKED — win ${VIP_WINS_REQUIRED} games anywhere to enter.`, 3000);
+    toast('VIP LOUNGE OPEN — the championship is free to play.', 3000);
     return;
   }
-  if (state.isOpen(id)) {
-    closeSelect();
-    openGame(id);
-    return;
-  }
-  const info = GAME_INFO[id];
-  const save = state.getSave();
-  if (state.canBuild(id)) {
-    openSelect(id, 'vault');
-    toast(`${info.name}: you have ${formatMoney(save.money)}. Confirm BUILD to spend ${formatMoney(info.cost)}.`, 3000);
-  } else {
-    openSelect(id, 'vault');
-    toast(`${info.name} costs ${formatMoney(info.cost)}. You have ${formatMoney(save.money)}. Win at CHESS to earn cash.`, 3200);
-  }
+  closeSelect();
+  openGame(id);
 }
 
 $('btn-games').addEventListener('click', () => { audio.sfx.click(); openSelect(); });
@@ -656,20 +618,84 @@ $('btn-reset').addEventListener('click', () => {
   closeSelect();
   syncAll();
   renderStartSave();
-  toast('PROGRESS RESET — EMPTY ROOM, ONE CHESS TABLE.', 2400);
+  toast('PROGRESS RESET — YOU START AGAIN WITH $50. ALL GAMES FREE.', 2400);
 });
 
-// ---------------- Game overlay ----------------
-function openGame(id) {
-  if (!state.isOpen(id) || inGame) {
-    if (id === 'vipchampionship' && !state.isOpen(id) && !inGame) {
-      openSelect(null, 'vip');
-      toast(`VIP LOUNGE LOCKED — win ${VIP_WINS_REQUIRED} career wins to enter.`, 2600);
+// ---------------- Game overlay + optional wager ----------------
+function wagerOptions() {
+  const money = state.getSave().money;
+  const opts = [0, 5, 10, 25, 50, 100, 250].filter((v) => v === 0 || v <= money);
+  if (money > 0 && !opts.includes(money)) opts.push(money);
+  return opts;
+}
+
+function renderWagerScreen(id) {
+  const money = state.getSave().money;
+  const info = GAME_INFO[id];
+  const opts = wagerOptions();
+  let selected = 0;
+  els.stage.innerHTML = `
+    <div class="wager-screen">
+      <div class="wager-card">
+        <div class="kicker">${info.name} · FREE PLAY</div>
+        <h2>PLACE A WAGER?</h2>
+        <p>Every game is free to play. Add an optional wager before you sit down.</p>
+        <div class="wager-balance"><span>YOUR CASH</span><b id="wager-cash">${formatMoney(money)}</b></div>
+        <div class="wager-opts" id="wager-opts">
+          ${opts.map((v) => `<button type="button" class="wager-opt${v === 0 ? ' active' : ''}" data-wager="${v}"><b>${v === 0 ? 'FREE PLAY' : formatMoney(v)}</b><small>${v === 0 ? 'no stake' : `win +${formatMoney(v)}`}</small></button>`).join('')}
+        </div>
+        <div class="wager-info" id="wager-info">Free entry. Keep the full prize. You can still add a wager.</div>
+        <div class="wager-actions">
+          <button type="button" class="btn-primary big" id="wager-start">PLAY FREE</button>
+          <button type="button" class="btn-outline" id="wager-cancel">BACK TO VAULT</button>
+        </div>
+        <div class="xdisclaimer">Fictional, stylized consequences. No real harm.</div>
+      </div>
+    </div>`;
+  const infoEl = $('wager-info');
+  const startBtn = $('wager-start');
+  const paint = () => {
+    els.stage.querySelectorAll('.wager-opt').forEach((b) => b.classList.toggle('active', Number(b.dataset.wager) === selected));
+    if (selected === 0) {
+      infoEl.textContent = 'Free entry. Keep the full prize. Add a wager any time.';
+      startBtn.textContent = 'PLAY FREE';
+    } else {
+      infoEl.textContent = `Wager ${formatMoney(selected)}: win and get your stake back plus ${formatMoney(selected)} extra. Lose and the stake is gone.`;
+      startBtn.textContent = `PLAY — WAGER ${formatMoney(selected)}`;
     }
-    return;
+  };
+  els.stage.querySelectorAll('.wager-opt').forEach((b) => b.addEventListener('click', () => {
+    audio.sfx.click();
+    selected = Number(b.dataset.wager) || 0;
+    paint();
+  }));
+  startBtn.addEventListener('click', () => {
+    audio.sfx.click();
+    launchGame(id, selected);
+  });
+  $('wager-cancel').addEventListener('click', () => exitGame());
+  paint();
+}
+
+// After a result, put the same stake back on the table for a possible replay.
+// The unspent stake is always refunded when the player leaves the table.
+function rearmWager() {
+  if (wager.stake > 0 && state.getSave().money >= wager.stake) {
+    state.addMoney(-wager.stake, 'Wager placed');
+    wager.armed = true;
+  } else {
+    wager = { stake: 0, armed: false };
   }
-  audio.unlock();
-  inGame = true;
+}
+
+function launchGame(id, stake) {
+  if (stake > 0) {
+    if (state.getSave().money < stake) { toast('NOT ENOUGH CASH FOR THAT WAGER.', 2200); return; }
+    state.addMoney(-stake, `Wager: ${GAME_INFO[id]?.name || id}`);
+    wager = { stake, armed: true };
+  } else {
+    wager = { stake: 0, armed: false };
+  }
   currentGame = id;
   entered = true;
   hub.leave();
@@ -678,7 +704,7 @@ function openGame(id) {
   els.overlay.classList.remove('hidden');
   els.gameTitle.textContent = GAME_INFO[id].title;
   els.stage.innerHTML = '';
-  syncWallet();
+  syncAll();
   const ctx = {
     audio,
     toast,
@@ -694,12 +720,35 @@ function openGame(id) {
       return MODULES[id](els.stage, c);
     },
     record(game, win, amount = 0) {
-      state.recordResult(game, win, amount);
+      let profit = 0;
+      if (win === null) {
+        state.recordResult(game, null, 0);
+        if (amount > 0) state.addMoney(amount, `${GAME_INFO[game]?.name || game} — draw`);
+        if (wager.armed && wager.stake > 0) {
+          state.addMoney(wager.stake, 'Wager returned');
+          wager.armed = false;
+          rearmWager();
+        }
+        profit = amount;
+      } else {
+        state.recordResult(game, win, amount);
+        if (wager.armed && wager.stake > 0) {
+          const stake = wager.stake;
+          wager.armed = false;
+          if (win) {
+            state.addMoney(stake * 2, 'Wager returned + won');
+            profit = amount + stake;
+          }
+          rearmWager();
+        } else if (win) {
+          profit = amount;
+        }
+      }
       state.checkAutoCosmetics();
       syncWallet();
       hub.refreshBoard(topWinners(5));
       syncAll();
-      if (win && amount > 0) toast(`+${formatMoney(amount)} EARNED`);
+      if (profit > 0) toast(`+${formatMoney(profit)} EARNED`);
     },
     exit() {
       exitGame();
@@ -714,6 +763,24 @@ function openGame(id) {
   }
 }
 
+function openGame(id) {
+  if (!state.isOpen(id) || inGame) return;
+  audio.unlock();
+  inGame = true;
+  currentGame = id;
+  currentCleanup = null;
+  entered = true;
+  hub.leave();
+  els.labels.classList.add('hidden');
+  els.select.classList.add('hidden');
+  els.overlay.classList.remove('hidden');
+  els.gameTitle.textContent = GAME_INFO[id].title;
+  els.stage.innerHTML = '';
+  wager = { stake: 0, armed: false };
+  syncWallet();
+  renderWagerScreen(id);
+}
+
 function exitGame() {
   if (!inGame) return;
   audio.sfx.click();
@@ -723,6 +790,12 @@ function exitGame() {
   currentCleanup = null;
   currentGame = null;
   inGame = false;
+  const refund = wager.armed && wager.stake > 0 ? wager.stake : 0;
+  wager = { stake: 0, armed: false };
+  if (refund > 0) {
+    state.addMoney(refund, 'Wager returned');
+    toast(`WAGER RETURNED · ${formatMoney(refund)}`, 1800);
+  }
   els.overlay.classList.add('hidden');
   els.stage.innerHTML = '';
   els.labels.classList.remove('hidden');

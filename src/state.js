@@ -12,17 +12,17 @@ export const GAME_INFO = {
     earn: 'Win: +$150',
   },
   poker: {
-    id: 'poker', name: 'POKER & ROULETTE', title: "TEXAS HOLD'EM — RUSSIAN ROULETTE", cost: 150, payout: 300,
+    id: 'poker', name: 'POKER & ROULETTE', title: "TEXAS HOLD'EM — RUSSIAN ROULETTE", cost: 0, payout: 300,
     desc: "Texas Hold'em against two AI gamblers. Every losing hand faces the six-chamber revolver.",
     earn: 'Win match: +$300',
   },
   blackjack: {
-    id: 'blackjack', name: 'BLACKJACK DEN', title: 'TWENTY-ONE — LOSE YOUR FINGERS', cost: 250, payout: 120,
+    id: 'blackjack', name: 'BLACKJACK DEN', title: 'TWENTY-ONE — LOSE YOUR FINGERS', cost: 0, payout: 120,
     desc: 'Blackjack against the dealer. Each lost hand costs one finger. Win a hand to cash out.',
     earn: 'Win a hand: +$120',
   },
   sniper: {
-    id: 'sniper', name: 'SNIPER RANGE', title: 'SNIPER DUEL — COVER AND KILL', cost: 400, payout: 250,
+    id: 'sniper', name: 'SNIPER RANGE', title: 'SNIPER DUEL — COVER AND KILL', cost: 0, payout: 250,
     desc: 'A tactical duel behind destructible cover. Break the walls, watch your own.',
     earn: 'Win duel: +$250',
   },
@@ -154,10 +154,12 @@ function freshExp2() {
   };
 }
 
+export const START_MONEY = 50;
+
 function freshSave() {
   return {
-    money: 0,
-    built: { poker: false, blackjack: false, sniper: false },
+    money: START_MONEY,
+    built: { poker: true, blackjack: true, sniper: true },
     stats: blankStatsMap(),
     ledger: [],
     muted: false,
@@ -213,7 +215,7 @@ function load() {
     return {
       ...base,
       ...data,
-      built: { ...base.built, ...(data.built || {}) },
+      built: { poker: true, blackjack: true, sniper: true },
       stats,
       ledger: Array.isArray(data.ledger) ? data.ledger.slice(0, 16) : [],
       injuries,
@@ -240,28 +242,20 @@ export function persist() {
 }
 
 export function isOpen(id) {
-  if (EXPANSION_ORDER.includes(id) || EXP2_ORDER.includes(id)) return true;
-  if (id === 'vipchampionship') return isVipUnlocked();
-  return id === 'chess' || Boolean(save.built[id]);
+  // Every game is free and open from the start.
+  return Boolean(GAME_INFO[id]);
 }
 
-export function costOf(id) {
-  return GAME_INFO[id]?.cost || 0;
+export function costOf() {
+  return 0;
 }
 
-export function canBuild(id) {
-  return ORDER.includes(id) && id !== 'chess' && !isOpen(id) && save.money >= costOf(id);
+export function canBuild() {
+  return false;
 }
 
-export function buildRoom(id) {
-  if (id === 'chess' || save.built[id]) return false;
-  const cost = costOf(id);
-  if (save.money < cost) return false;
-  save.money -= cost;
-  save.built[id] = true;
-  addLedger({ game: id, text: `Built ${GAME_INFO[id].name}`, amount: -cost });
-  persist();
-  return true;
+export function buildRoom() {
+  return false;
 }
 
 export function addMoney(amount, reason = '') {
@@ -594,13 +588,8 @@ export function tournamentPool(id) {
 }
 
 export function enterTournament(id) {
-  const fee = GAME_INFO[id]?.fee || 0;
-  if (fee > 0 && save.money < fee) return { ok: false, pool: tournamentPool(id) };
-  if (fee > 0) {
-    save.money -= fee;
-    addLedger({ game: id, text: `Entry: ${GAME_INFO[id].name}`, amount: -fee });
-  }
-  save.exp2.pools[id] = tournamentPool(id) + fee;
+  // Tournaments are free to enter. Any optional wager is handled at the table.
+  save.exp2.pools[id] = tournamentPool(id);
   persist();
   return { ok: true, pool: save.exp2.pools[id] };
 }

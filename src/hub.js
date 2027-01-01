@@ -19,59 +19,59 @@ function canvasTex(w, h, draw) {
   return t;
 }
 
-function concreteTex(base = '#4a4642', seed = 7) {
+function concreteTex(base = '#5e5852', seed = 7) {
   let s = seed;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   return canvasTex(512, 512, (g, w, h) => {
     g.fillStyle = base;
     g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 1600; i++) {
+    // Soft, even clouds keep the surface clean instead of blotchy.
+    for (let i = 0; i < 36; i++) {
       const x = rnd() * w;
       const y = rnd() * h;
-      const r = 2 + rnd() * 26;
+      const r = 50 + rnd() * 90;
+      const light = rnd() > 0.5;
+      const grd = g.createRadialGradient(x, y, 0, x, y, r);
+      grd.addColorStop(0, light ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.04)');
+      grd.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = grd;
+      g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    // Fine grain.
+    for (let i = 0; i < 2600; i++) {
+      const x = rnd() * w;
+      const y = rnd() * h;
+      const r = 0.6 + rnd() * 2.2;
       const shade = rnd() > 0.5 ? 255 : 0;
-      g.fillStyle = `rgba(${shade},${shade},${shade},${0.015 + rnd() * 0.05})`;
+      g.fillStyle = `rgba(${shade},${shade},${shade},${0.012 + rnd() * 0.025})`;
       g.beginPath();
       g.arc(x, y, r, 0, Math.PI * 2);
       g.fill();
     }
-    // panel seams
-    g.strokeStyle = 'rgba(0,0,0,0.35)';
-    g.lineWidth = 3;
-    for (let x = 0; x <= w; x += 128) {
-      g.beginPath();
-      g.moveTo(x, 0);
-      g.lineTo(x, h);
-      g.stroke();
+    // Clean formwork seams: a simple 2 x 2 grid.
+    g.strokeStyle = 'rgba(0,0,0,0.16)';
+    g.lineWidth = 2;
+    for (const p of [0, 256, 512]) {
+      g.beginPath(); g.moveTo(p, 0); g.lineTo(p, h); g.stroke();
+      g.beginPath(); g.moveTo(0, p); g.lineTo(w, p); g.stroke();
     }
-    for (let y = 0; y <= h; y += 128) {
-      g.beginPath();
-      g.moveTo(0, y);
-      g.lineTo(w, y);
-      g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.05)';
+    g.lineWidth = 1;
+    for (const p of [3, 259]) {
+      g.beginPath(); g.moveTo(p, 0); g.lineTo(p, h); g.stroke();
+      g.beginPath(); g.moveTo(0, p); g.lineTo(w, p); g.stroke();
     }
-    // stains
-    for (let i = 0; i < 22; i++) {
-      const x = rnd() * w;
-      const y = rnd() * h;
-      const r = 18 + rnd() * 70;
-      const grd = g.createRadialGradient(x, y, 2, x, y, r);
-      grd.addColorStop(0, 'rgba(10,6,4,0.28)');
-      grd.addColorStop(1, 'rgba(10,6,4,0)');
-      g.fillStyle = grd;
-      g.fillRect(x - r, y - r, r * 2, r * 2);
-    }
-    // cracks
-    g.strokeStyle = 'rgba(8,6,5,0.45)';
-    g.lineWidth = 1.5;
-    for (let i = 0; i < 12; i++) {
+    // A few faint hairline cracks, never large dark patches.
+    g.strokeStyle = 'rgba(0,0,0,0.18)';
+    g.lineWidth = 1;
+    for (let i = 0; i < 5; i++) {
       let x = rnd() * w;
       let y = rnd() * h;
       g.beginPath();
       g.moveTo(x, y);
-      for (let j = 0; j < 5; j++) {
-        x += (rnd() - 0.5) * 50;
-        y += (rnd() - 0.5) * 50;
+      for (let j = 0; j < 4; j++) {
+        x += (rnd() - 0.5) * 26;
+        y += (rnd() - 0.5) * 26;
         g.lineTo(x, y);
       }
       g.stroke();
@@ -303,13 +303,13 @@ export function createHub({ canvas, audio, onStation, onVault }) {
   camera.position.set(player.x, player.y, player.z);
 
   // ---------------- Materials ----------------
-  const floorTex = concreteTex('#3a3531', 11);
+  const floorTex = concreteTex('#5f5a54', 11);
   floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
   floorTex.repeat.set(6, 6);
-  const wallTex = concreteTex('#46413c', 23);
+  const wallTex = concreteTex('#6b655f', 23);
   wallTex.wrapS = wallTex.wrapT = THREE.RepeatWrapping;
   wallTex.repeat.set(4, 2);
-  const ceilTex = concreteTex('#252220', 31);
+  const ceilTex = concreteTex('#3a3632', 31);
   ceilTex.wrapS = ceilTex.wrapT = THREE.RepeatWrapping;
   ceilTex.repeat.set(5, 5);
   const steel = std(0x5a5f66, { roughness: 0.36, metalness: 0.82 });
@@ -328,16 +328,37 @@ export function createHub({ canvas, audio, onStation, onVault }) {
   const wallsGroup = new THREE.Group();
   scene.add(wallsGroup);
 
-  floorTex.repeat.set(11, 8);
   ceilTex.repeat.set(9, 7);
 
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(WALL_X * 2, WALL_Z * 2),
-    new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.88, metalness: 0.05, color: 0x9d9790 }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  scene.add(floor);
+  // One floor plane per vault. The tiles touch edge to edge and never overlap,
+  // so the floor cannot shimmer or z-fight like layered transparent planes.
+  const floorTints = [
+    [-WALL_X, -7, -WALL_Z, -5, 0x8f8b96],
+    [-7, 7, -WALL_Z, -5, 0x968c8e],
+    [7, WALL_X, -WALL_Z, -5, 0x998d84],
+    [-WALL_X, -7, -5, 5, 0x8e8c9c],
+    [-7, 7, -5, 5, 0x9d9790],
+    [7, WALL_X, -5, 5, 0xa39a86],
+    [-WALL_X, -7, 5, WALL_Z, 0x87948f],
+    [-7, 7, 5, WALL_Z, 0x9b938a],
+    [7, WALL_X, 5, WALL_Z, 0x9a8994],
+  ];
+  for (const [x1, x2, z1, z2, tint] of floorTints) {
+    const w = x2 - x1;
+    const d = z2 - z1;
+    const map = floorTex.clone();
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(Math.max(1, Math.round(w / 3.4)), Math.max(1, Math.round(d / 3.4)));
+    map.needsUpdate = true;
+    const tile = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, d),
+      new THREE.MeshStandardMaterial({ map, roughness: 0.9, metalness: 0.04, color: tint }),
+    );
+    tile.rotation.x = -Math.PI / 2;
+    tile.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2);
+    tile.receiveShadow = true;
+    scene.add(tile);
+  }
 
   const ceil = new THREE.Mesh(
     new THREE.PlaneGeometry(WALL_X * 2, WALL_Z * 2),
@@ -365,17 +386,21 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     return m;
   };
 
-  // Outer walls around the whole basement
-  wallZMesh(-WALL_Z - 0.22, -WALL_X - 0.44, WALL_X + 0.44, 0x9a9288);
-  wallZMesh(WALL_Z + 0.22, -WALL_X - 0.44, WALL_X + 0.44, 0x9a9288);
+  // Outer walls around the whole basement. North and south walls fit between
+  // the west and east walls so no two wall boxes share corner faces.
+  wallZMesh(-WALL_Z - 0.22, -WALL_X, WALL_X, 0x9a9288);
+  wallZMesh(WALL_Z + 0.22, -WALL_X, WALL_X, 0x9a9288);
   wallXMesh(-WALL_X - 0.22, -WALL_Z - 0.44, WALL_Z + 0.44, 0x9a9288);
   wallXMesh(WALL_X + 0.22, -WALL_Z - 0.44, WALL_Z + 0.44, 0x9a9288);
 
-  // Interior walls with open doorways between the vaults
+  // Interior walls with open doorways between the vaults. Side wall segments
+  // stop at the faces of the east/west walls (z = +-5 +- 0.22) to avoid overlaps.
   const sideSegs = [
     [-WALL_Z, NORTH_DOOR[0]],
-    [NORTH_DOOR[1], -SIDE_HALF],
-    [SIDE_HALF, SOUTH_DOOR[0]],
+    [NORTH_DOOR[1], -5.22],
+    [-4.78, -SIDE_HALF],
+    [SIDE_HALF, 4.78],
+    [5.22, SOUTH_DOOR[0]],
     [SOUTH_DOOR[1], WALL_Z],
   ];
   for (const x of [-7, 7]) {
@@ -391,8 +416,26 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     }
   }
 
-  // Baseboards
-  for (const [w, d, x, z] of [[WALL_X * 2, 0.22, 0, -WALL_Z + 0.12], [WALL_X * 2, 0.22, 0, WALL_Z - 0.12], [0.22, WALL_Z * 2, -WALL_X + 0.12, 0], [0.22, WALL_Z * 2, WALL_X - 0.12, 0]]) {
+  // Lintels close the wall above every doorway so rooms stay separated.
+  const LINTEL_Y = 4.4;
+  const lintelH = HEIGHT - LINTEL_Y;
+  const addLintelX = (x, z1, z2) => {
+    const m = box(wallsGroup, 0.44, lintelH, z2 - z1, wallMatFor(z2 - z1), x, LINTEL_Y + lintelH / 2, (z1 + z2) / 2);
+    m.userData.blocksPick = true;
+  };
+  const addLintelZ = (z, x1, x2) => {
+    const m = box(wallsGroup, x2 - x1, lintelH, 0.44, wallMatFor(x2 - x1), (x1 + x2) / 2, LINTEL_Y + lintelH / 2, z);
+    m.userData.blocksPick = true;
+  };
+  for (const z of [-5, 5]) addLintelZ(z, -ARCH_HALF, ARCH_HALF);
+  for (const x of [-7, 7]) {
+    addLintelX(x, -SIDE_HALF, SIDE_HALF);
+    addLintelX(x, NORTH_DOOR[0], NORTH_DOOR[1]);
+    addLintelX(x, SOUTH_DOOR[0], SOUTH_DOOR[1]);
+  }
+
+  // Baseboards fit between the side baseboards so corners never overlap.
+  for (const [w, d, x, z] of [[WALL_X * 2 - 0.46, 0.22, 0, -WALL_Z + 0.12], [WALL_X * 2 - 0.46, 0.22, 0, WALL_Z - 0.12], [0.22, WALL_Z * 2, -WALL_X + 0.12, 0], [0.22, WALL_Z * 2, WALL_X - 0.12, 0]]) {
     box(scene, w, 0.5, d, steelDark, x, 0.25, z);
   }
 
@@ -441,10 +484,9 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     scene.add(m);
     return m;
   }
-  addSign('GAME VAULT', 'THE BASEMENT · PICK A VAULT', '#ffd69a', 0, 5.12, 5.38, 0, 4.4, 1.0);
+  addSign('GAME VAULT', 'THE BASEMENT · PICK A VAULT', '#ffd69a', 0, 5.12, 5.24, 0, 4.4, 1.0);
   addSign('THE ENTRANCE VAULT', 'WALK NORTH · FIND YOUR TABLE', '#f0cf8e', 0, 4.35, 14.8, Math.PI, 4.8, 1.05);
-  addSign('THE NORTH VAULT', 'TOURNAMENTS · THE HOUSE', '#ff9ab8', 0, 5.12, -5.38, Math.PI, 4.4, 1.0);
-  addSign('THE NORTH VAULT', 'OPEN', '#ff9ab8', 0, 5.15, -4.6, 0, 3.2, 0.78);
+  addSign('THE NORTH VAULT', 'TOURNAMENTS · THE HOUSE', '#ff9ab8', 0, 5.12, -4.76, 0, 4.4, 1.0);
   addSign('THE MIND ROOM', '15 PUZZLES · PURE THOUGHT', '#c4b5ff', -19.82, 3.65, 0, Math.PI / 2, 4.6, 1.35);
   addSign('THE MONEY ROOM', '15 COIN GAMES · CASH RULES', '#ffd27a', 19.82, 3.65, 0, -Math.PI / 2, 4.6, 1.35);
   addSign('UNDERGROUND WING', '14 GAMES · DEEPER DARK', '#ff7a6a', -19.82, 5.15, -10, Math.PI / 2, 3.7, 0.9);
@@ -452,31 +494,12 @@ export function createHub({ canvas, audio, onStation, onVault }) {
   addSign('SNIPER RANGE', 'ONE SHOT · ONE PRICE', '#ff9a6a', 19.82, 3.95, -10, -Math.PI / 2, 3.8, 1.0);
   addSign('VIP LOUNGE', 'LEGENDARY TABLES', '#ffb6d9', 19.82, 3.95, 9, -Math.PI / 2, 3.8, 1.0);
 
-  // Colored floor slabs give each vault its own zone
-  const addSlab = (w, d, x, z, color, opacity = 0.5) => {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color, roughness: 0.92, transparent: true, opacity }));
-    p.rotation.x = -Math.PI / 2;
-    p.position.set(x, 0.011, z);
-    p.receiveShadow = true;
-    scene.add(p);
-  };
-  addSlab(9.5, 6.5, -13.2, 0, 0x1c1638, 0.55);
-  addSlab(9.5, 6.5, 13.2, 0, 0x2c2112, 0.55);
-  addSlab(8.5, 7.5, 0, 9.7, 0x2a1c14, 0.45);
-  addSlab(9.5, 6.5, 0, -8.9, 0x2a1216, 0.5);
-  addSlab(8, 5.5, -14, -10, 0x281414, 0.5);
-  addSlab(8, 5.5, 14, -10, 0x241a16, 0.5);
-  addSlab(7, 5.5, -14, 9.5, 0x14241f, 0.5);
-  addSlab(7, 5.5, 14, 9.5, 0x2a1522, 0.5);
-
-  // Floor hazard line around the central chess table
+  // Low hazard strips around the central chess table: solid boxes, not planes,
+  // so they sit above the floor with no depth conflict.
   const hazard = hazardTex();
-  const ringMat = new THREE.MeshStandardMaterial({ map: hazard, roughness: 0.8, transparent: true, opacity: 0.8 });
+  const ringMat = new THREE.MeshStandardMaterial({ map: hazard, roughness: 0.8 });
   for (const [w, d, x, z] of [[4.4, 0.22, 0, 1.95], [4.4, 0.22, 0, -1.55], [0.22, 3.7, 2.2, 0.2], [0.22, 3.7, -2.2, 0.2]]) {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), ringMat);
-    p.rotation.x = -Math.PI / 2;
-    p.position.set(x, 0.014, z);
-    scene.add(p);
+    box(scene, w, 0.02, d, ringMat, x, 0.01, z);
   }
 
   // ---------------- Lighting ----------------
@@ -964,7 +987,7 @@ export function createHub({ canvas, audio, onStation, onVault }) {
   }
   drawBoard([]);
   const boardMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.8), new THREE.MeshBasicMaterial({ map: boardTex, transparent: true }));
-  boardMesh.position.set(4.8, 3.3, -WALL_Z + 0.08);
+  boardMesh.position.set(4.8, 3.3, -WALL_Z + 0.11);
   scene.add(boardMesh);
   const boardFrame = box(scene, 3.86, 2.04, 0.12, steelDark, 4.8, 3.3, -WALL_Z + 0.01);
   boardFrame.receiveShadow = true;
@@ -1253,22 +1276,17 @@ export function createHub({ canvas, audio, onStation, onVault }) {
   // State: built rooms
   // ================================================================
   let builtState = { poker: false, blackjack: false, sniper: false };
-  function setBuilt(built) {
-    builtState = { ...built };
+  function setBuilt() {
+    // Every table is free and always built.
+    builtState = { poker: true, blackjack: true, sniper: true };
     for (const id of ['poker', 'blackjack', 'sniper']) {
       const st = stations[id];
       st.group.clear();
-      const pad = lockedGroups[id];
-      if (built[id]) {
-        st.group.add(builtGroups[id].clone(true));
-        const p = { poker: [-4.8, -2.8], blackjack: [4.8, -2.8], sniper: [14.0, -10.0] }[id];
-        st.group.position.set(p[0], 0, p[1]);
-        st.group.traverse((o) => { if (o.isMesh) { o.userData.station = id; o.castShadow = true; } });
-        st.radius = id === 'sniper' ? 2.0 : 2.15;
-      } else {
-        st.group.add(pad);
-        st.radius = 1.85;
-      }
+      st.group.add(builtGroups[id].clone(true));
+      const p = { poker: [-4.8, -2.8], blackjack: [4.8, -2.8], sniper: [14.0, -10.0] }[id];
+      st.group.position.set(p[0], 0, p[1]);
+      st.group.traverse((o) => { if (o.isMesh) { o.userData.station = id; o.castShadow = true; } });
+      st.radius = id === 'sniper' ? 2.0 : 2.15;
     }
     // keep blockers in sync
     blockers.length = 0;
@@ -1277,34 +1295,32 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     blockers.push({ x: 4.3, z: 10.8, r: 2.0 });
     for (const id of ['poker', 'blackjack', 'sniper']) {
       const st = stations[id];
-      stations[id].x = st.group.position.x;
-      stations[id].z = st.group.position.z;
-      blockers.push({ x: st.group.position.x, z: st.group.position.z, r: st.radius });
+      st.x = st.group.position.x;
+      st.z = st.group.position.z;
+      blockers.push({ x: st.x, z: st.z, r: st.radius });
     }
     for (const id of ['expansion', 'medical', 'vip', 'mind', 'money', 'events']) {
       const st = stations[id];
       blockers.push({ x: st.x, z: st.z, r: st.radius });
     }
-    // Lamps for locked rooms stay dim
     for (const id of ['poker', 'blackjack', 'sniper']) {
-      if (lamps[id]) lamps[id].group.visible = Boolean(built[id]);
+      if (lamps[id]) lamps[id].group.visible = true;
     }
-    const count = ['poker', 'blackjack', 'sniper'].filter((id) => built[id]).length;
-    spectators.forEach((s, i) => { s.npc.group.visible = i < Math.min(spectators.length, count * 2); });
+    spectators.forEach((s) => { s.npc.group.visible = true; });
   }
 
-  function refreshLabels(built, money) {
+  function refreshLabels() {
     const defs = {
-      chess: () => ['CHESS TABLE — PLAY', 'WIN +$150', 'open'],
-      poker: () => built.poker ? ['POKER & ROULETTE — PLAY', 'WIN +$300', 'open'] : ['POKER ROOM — BUILD', `${formatMoney(GAME_INFO.poker.cost)} · CLICK`, money >= GAME_INFO.poker.cost ? 'canbuild' : 'locked'],
-      blackjack: () => built.blackjack ? ['BLACKJACK DEN — PLAY', '25 / 21 · FINGERS AT RISK', 'open'] : ['BLACKJACK DEN — BUILD', `${formatMoney(GAME_INFO.blackjack.cost)} · CLICK`, money >= GAME_INFO.blackjack.cost ? 'canbuild' : 'locked'],
-      sniper: () => built.sniper ? ['SNIPER RANGE — PLAY', 'WIN +$250', 'open'] : ['SNIPER RANGE — BUILD', `${formatMoney(GAME_INFO.sniper.cost)} · CLICK`, money >= GAME_INFO.sniper.cost ? 'canbuild' : 'locked'],
-      expansion: () => ['UNDERGROUND WING — OPEN', '14 GAMES · CLICK', 'open'],
+      chess: () => ['CHESS TABLE — PLAY', 'FREE · WAGER ANY TIME', 'open'],
+      poker: () => ['POKER & ROULETTE — PLAY', 'FREE TO PLAY', 'open'],
+      blackjack: () => ['BLACKJACK DEN — PLAY', 'FREE TO PLAY', 'open'],
+      sniper: () => ['SNIPER RANGE — PLAY', 'FREE TO PLAY', 'open'],
+      expansion: () => ['UNDERGROUND WING — OPEN', '14 FREE GAMES · CLICK', 'open'],
       medical: () => ['MEDICAL BAY — OPEN', 'HEAL INJURIES · CLICK', 'open'],
-      vip: () => ['VIP LOUNGE — OPEN', 'LEGENDARY TABLES · CLICK', 'open'],
-      mind: () => ['THE MIND ROOM — OPEN', '15 PUZZLES · CLICK', 'open'],
-      money: () => ['THE MONEY ROOM — OPEN', '15 COIN GAMES · CLICK', 'open'],
-      events: () => ['TOURNAMENTS — OPEN', '6 EVENTS + THE HOUSE', 'open'],
+      vip: () => ['VIP LOUNGE — OPEN', 'FREE CHAMPIONSHIP · CLICK', 'open'],
+      mind: () => ['THE MIND ROOM — OPEN', '15 PUZZLES · FREE', 'open'],
+      money: () => ['THE MONEY ROOM — OPEN', '15 COIN GAMES · FREE', 'open'],
+      events: () => ['TOURNAMENTS — OPEN', '6 FREE EVENTS + THE HOUSE', 'open'],
     };
     for (const id of Object.keys(defs)) {
       const [text, sub, cls] = defs[id]();
@@ -1741,7 +1757,7 @@ export function createHub({ canvas, audio, onStation, onVault }) {
   }
 
   // initial setup
-  setBuilt({ poker: false, blackjack: false, sniper: false });
+  setBuilt({});
   resize();
 
   return {

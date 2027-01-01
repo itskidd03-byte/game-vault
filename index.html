@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0b0505" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23420c0c'/%3E%3Ctext x='32' y='42' font-size='28' font-family='Arial' font-weight='900' text-anchor='middle' fill='%23e7b85e'%3EGV%3C/text%3E%3C/svg%3E" />
     <title>Game Vault: Vicious Consequences</title>
-    <meta name="description" content="A dark underground gambling vault. Win chess to build the poker, blackjack and sniper rooms. Fictional casino consequences." />
+    <meta name="description" content="A dark underground gambling vault with nine walkable rooms. Every game is free to play with an optional wager. Start with $50. Fictional casino consequences." />
   </head>
   <body>
     <div id="app">
@@ -25,7 +25,7 @@
               </div>
             </div>
             <div class="hub-tags" id="hub-tags"></div>
-            <div class="wallet-chip" id="hub-wallet"><span class="wallet-label">CASH</span><span id="hub-money">$0</span></div>
+            <div class="wallet-chip" id="hub-wallet"><span class="wallet-label">CASH</span><span id="hub-money">$50</span></div>
             <div class="hub-actions">
               <button class="btn-outline" id="btn-games" type="button">GAMES</button>
               <button class="btn-outline" id="btn-vault" type="button">VAULT DOOR</button>
@@ -47,12 +47,11 @@
           <h1>GAME<span>VAULT</span></h1>
           <div class="tagline">VICIOUS CONSEQUENCES</div>
           <p class="start-copy">
-            The vault floor is empty. One chess table is all you own. Win games, earn cash, build the poker room,
-            the blackjack den and the sniper range. Descend into the Underground Wing: 14 harder rooms, a shared
-            injury system, a medical bay and the VIP Championship. Then enter the Mind Room for 15 puzzles and the
-            Money Room for 15 coin games. Six tournaments pay prize pools, and THE HOUSE waits behind the last door.
-            Walk the basement: nine connected vault rooms linked by open doorways. Every table takes you into a game.
-            Every opponent remembers your name.
+            Nine connected vault rooms are open. Every game is free to play: the poker room, blackjack den and sniper
+            range, all 14 Underground Wing rooms, the 15 Mind Room puzzles, the 15 Money Room coin games, the VIP
+            Championship, six free tournaments and THE HOUSE. You start with $50. Before any table you can add an
+            optional wager: win and take your stake back plus the same amount again, lose and the stake is gone.
+            Walk the basement and step up to any table. Every opponent remembers your name.
           </p>
           <div class="start-warn">Fictional casino consequences only. No real weapons, no real harm.</div>
           <button id="btn-enter" class="btn-primary big" type="button">ENTER THE VAULT</button>
@@ -69,7 +68,7 @@
               <h2>THE VAULT FLOOR</h2>
             </div>
             <div class="select-right">
-              <div class="wallet-chip"><span class="wallet-label">CASH</span><span id="sel-money">$0</span></div>
+              <div class="wallet-chip"><span class="wallet-label">CASH</span><span id="sel-money">$50</span></div>
               <button class="btn-outline" id="btn-sel-close" type="button">BACK TO ROOM</button>
             </div>
           </div>
@@ -102,7 +101,7 @@
         <div class="game-top">
           <button class="btn-outline" id="btn-game-back" type="button">BACK TO VAULT</button>
           <div class="game-title" id="game-title">GAME</div>
-          <div class="wallet-chip"><span class="wallet-label">CASH</span><span id="game-money">$0</span></div>
+          <div class="wallet-chip"><span class="wallet-label">CASH</span><span id="game-money">$50</span></div>
         </div>
         <div id="game-stage"></div>
       </div>

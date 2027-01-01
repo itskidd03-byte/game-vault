@@ -1,6 +1,6 @@
 # GAME VAULT: VICIOUS CONSEQUENCES
 
-A dark underground casino in 3D. You start in an empty concrete vault room with one chess table and $0. Win games, earn cash, and build the rest of the casino room by room. Then descend into the Underground Wing: 14 harder rooms, one shared consequence engine, a medical bay and a secret VIP lounge.
+A dark underground casino in 3D. You start with $50 in nine connected vault rooms. Every game is free to play. Before any table you can add an optional wager: win and take your stake back plus the same amount again, lose and the stake is gone. Then descend into the Underground Wing: 14 harder rooms, one shared consequence engine, a medical bay and a VIP lounge.
 
 Fictional casino consequences only. No real weapons, no real harm. Every injury and elimination is a stylized video-game effect.
 
@@ -9,18 +9,18 @@ Fictional casino consequences only. No real weapons, no real harm. Every injury 
 Open the live game: https://itskidd03-byte.github.io/game-vault/
 
 1. Click **ENTER THE VAULT**.
-2. Click the **CHESS TABLE** to play chess against the House AI. Win: +$150. Draw: +$20.
-3. Click a locked station (POKER ROOM, BLACKJACK DEN, SNIPER RANGE) or a **BUILD** button in the GAMES panel to build it with your cash.
+2. Walk to any table or click a floating label. Every table is open and free to play.
+3. On the wager screen, pick **FREE PLAY** or stake an optional wager ($5, $10, $25, $50 or all your cash). A win returns the stake and adds the same amount again. A loss keeps the stake. Leaving early refunds an unsettled stake.
 4. Open **GAMES** for seven tabs: **THE VAULT**, **UNDERGROUND · 14 GAMES**, **MIND ROOM · 15**, **MONEY ROOM · 15**, **TOURNAMENTS + HOUSE**, **VIP LOUNGE** and **MEDICAL BAY**. The 3D hub is a walkable basement with nine connected vault rooms: Entrance Vault, Central Hall, North Vault, Mind Room, Money Room, Underground Wing, Sniper Range, Medical Bay and VIP Lounge. Walk through the open doorways and interact with the table in each room; every table opens its game or that room's game board.
 
 ## Base rooms
 
-| Room | Cost | Game | Payout |
+| Room | Entry | Game | Payout |
 | --- | --- | --- | --- |
 | Chess table | Free | Chess vs House AI | Win +$150, draw +$20 |
-| Poker & Roulette | $150 | Texas Hold'em vs two AI gamblers, then Russian Roulette on a lost hand (1 chamber in 6, fictional) | Match win +$300 |
-| Blackjack Den | $250 | Twenty-one vs dealer. Each lost hand costs one finger. Lose all five and you are out. | Win a hand +$120 |
-| Sniper Range | $400 | Cover-based sniper duel vs AI sniper. Destructible walls. Pick a difficulty. | Duel win +$250 |
+| Poker & Roulette | Free | Texas Hold'em vs two AI gamblers, then Russian Roulette on a lost hand (1 chamber in 6, fictional) | Match win +$300 |
+| Blackjack Den | Free | Twenty-one vs dealer. Each lost hand costs one finger. Lose all five and you are out. | Win a hand +$120 |
+| Sniper Range | Free | Cover-based sniper duel vs AI sniper. Destructible walls. Pick a difficulty. | Duel win +$250 |
 
 ## Expansion Pack: The House Always Wins
 
@@ -91,16 +91,16 @@ Animated 3D coins (five selectable designs), timing bars, AI opponent Mint, and 
 
 ### Tournaments and THE HOUSE
 
-Entry fees use fictional game cash and grow each prize pool. A win takes the pool and resets it to the seed.
+Every tournament has free entry. A win takes the seed pool and resets it to the seed. The optional wager screen applies to every event.
 
 | Event | Entry | Seed pool | What you do |
 | --- | --- | --- | --- |
-| Puzzle Duel | $30 | $180 | Best of three quick puzzles vs Cipher. |
-| Coin Wars | $30 | $200 | Four-player, four-round coin series. |
-| Brain vs. Brain | $35 | $240 | Five logic rounds against Cipher. |
-| The Vault Race | $40 | $300 | Five locks to open before Mint cracks the vault. |
-| Double or Solve | Free wager | — | Wager $10 / $25 / $50 on one hard puzzle; win double or lose the stake. |
-| Survival Tournament | $50 | $420 | Eight contestants, three random challenge rounds, one survivor. |
+| Puzzle Duel | Free | $180 | Best of three quick puzzles vs Cipher. |
+| Coin Wars | Free | $200 | Four-player, four-round coin series. |
+| Brain vs. Brain | Free | $240 | Five logic rounds against Cipher. |
+| The Vault Race | Free | $300 | Five locks to open before Mint cracks the vault. |
+| Double or Solve | Free | $160 | Optional in-room wager: solve one hard puzzle to double the stake. |
+| Survival Tournament | Free | $420 | Eight contestants, three random challenge rounds, one survivor. |
 | THE HOUSE | Free | — | Picks a random Mind or Money room, forces INSANE, and pays 8× the room payout + $4,000. |
 
 Extras:
@@ -129,17 +129,17 @@ The hub header shows current injuries and health. Every room shows the active ga
 
 ## VIP Lounge and gambler memory
 
-- **VIP unlock:** win any 5 games anywhere in the vault.
-- **VIP Championship:** a private hidden room against legendary Madame Vey. Three rounds: house dice, house coin and the fan-snap reaction test. One loss ends the run. Win: +$1,000 and the Blood-Red Tuxedo cosmetic.
+- **VIP badge:** win any 5 games anywhere in the vault to earn the VIP tag. The VIP Championship itself is free and open to everyone.
+- **VIP Championship:** a private room against legendary Madame Vey. Three rounds: house dice, house coin and the fan-snap reaction test. One loss ends the run. Win: +$1,000 and the Blood-Red Tuxedo cosmetic.
 - **Rare cosmetics:** Brass Knuckles (5 career wins), Blood-Red Tuxedo (VIP Championship), Golden Cufflinks (3-match streak), Crown of the Vault (win 14 distinct games). Equip them in the VIP Lounge.
 - **VIP leaderboard** and championship counters sit in the VIP Lounge.
 - **AI gamblers remember you:** 15 gamblers with their own style, quotes and reactions. A gambler you beat or lost to in one room recognises you in another room, and the memory line names the last game you played against them.
 
-Progress, cash, built rooms, injuries, health, stats, gambler memory and VIP unlocks save in your browser (localStorage key `gamevault-save-v1`).
+Progress, cash, injuries, health, stats, gambler memory and VIP unlocks save in your browser (localStorage key `gamevault-save-v1`).
 
 ## Controls
 
-- **Basement hub:** walk the nine connected vault rooms through open doorways. Use WASD, arrow keys or the touch joystick to walk, drag to look, click a table or floating label to play or build, or press E near a station to interact. The top bar has GAMES, VAULT DOOR and SOUND. Leaving a game returns you to the same table.
+- **Basement hub:** walk the nine connected vault rooms through open doorways. Use WASD, arrow keys or the touch joystick to walk, drag to look, click a table or floating label to play, or press E near a station to interact. The top bar has GAMES, VAULT DOOR and SOUND. Leaving a game returns you to the same table.
 - **Base games:** chess, poker, blackjack and sniper controls are unchanged.
 - **Expansion rooms:** all mouse/tap controls are on the room panel. Every room has BEGIN, play, result and PLAY AGAIN / BACK TO VAULT buttons.
 - **Mobile:** the layout stacks for small screens, the hub has a touch joystick, and all expansion rooms use large tap targets.

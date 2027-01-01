@@ -39,26 +39,23 @@ for (const p of AI_ROSTER) {
 
 // State economy & progression
 state.resetProgress();
-assert.equal(state.getSave().money, 0);
+assert.equal(state.getSave().money, 50, 'start with $50');
 assert.equal(state.isOpen('chess'), true);
-assert.equal(state.isOpen('poker'), false);
-assert.equal(state.buildRoom('poker'), false, 'cannot build with $0');
+for (const id of ['poker', 'blackjack', 'sniper', 'vipchampionship']) {
+  assert.equal(state.isOpen(id), true, `${id} is free and open`);
+}
+assert.equal(state.canBuild('poker'), false, 'no build costs remain');
+assert.equal(state.buildRoom('poker'), false, 'rooms cannot be built because they are already open');
 state.recordResult('chess', true, 150);
-assert.equal(state.getSave().money, 150);
+assert.equal(state.getSave().money, 200);
 assert.equal(state.getSave().stats.chess.streak, 1);
-assert.equal(state.buildRoom('poker'), true);
-assert.equal(state.getSave().money, 0);
-assert.equal(state.isOpen('poker'), true);
 state.recordResult('poker', false, 0);
 assert.equal(state.getSave().stats.poker.losses, 1);
 assert.equal(state.getSave().stats.poker.streak, 0);
 state.recordResult('chess', true, 150);
 state.recordResult('chess', true, 150);
 state.addMoney(150, 'test');
-assert.equal(state.buildRoom('blackjack'), true);
-state.addMoney(400, 'test');
-assert.equal(state.buildRoom('sniper'), true);
-assert.equal(state.getSave().money, 200);
+assert.equal(state.getSave().money, 650);
 assert.equal(state.formatMoney(1234), '$1,234');
 
 // Expansion: 14 new games are registered and open, each with a gambler.
@@ -132,10 +129,10 @@ assert.equal(state.getMemory('silas').lastGame, 'wheelofmisfortune');
 const line = gamblers.memoryLine('silas', 'wheelofmisfortune');
 assert.ok(/silas/i.test(line) && line.length > 10, 'memory line uses the gambler');
 
-// VIP unlock threshold, championship room and cosmetics.
+// VIP badge threshold, free championship room and cosmetics.
 state.resetProgress();
 assert.equal(state.isVipUnlocked(), false);
-assert.equal(state.isOpen('vipchampionship'), false);
+assert.equal(state.isOpen('vipchampionship'), true, 'VIP game is free and open');
 for (let i = 0; i < VIP_WINS_REQUIRED; i++) state.recordResult('chess', true, 150);
 assert.equal(state.totalWins(), VIP_WINS_REQUIRED);
 assert.equal(state.isVipUnlocked(), true, 'VIP unlocks after required wins');
@@ -206,16 +203,16 @@ for (const id of MIND_ORDER.slice(0, 8)) state.recordResult(id, true, 10);
 assert.equal(state.getSave().exp2.tables.includes('mind'), true, 'mind table at 8 mind wins');
 assert.equal(state.selectTable('mind'), true);
 assert.equal(state.selectTable('velvet'), false, 'velvet locked');
-// tournaments: entry fee, pool growth, win prize and reset
+// tournaments: free entry, seed pool, win prize and reset
 state.resetProgress();
 const tid = 'puzzleduel';
 const seed = state.tournamentPool(tid);
 assert.equal(seed, exp2.TOURNAMENT_SEEDS[tid]);
-state.addMoney(100, 'test');
+for (const id of TOURNEY_ORDER) assert.equal(GAME_INFO[id].fee, 0, `${id} has free entry`);
 const res = state.enterTournament(tid);
 assert.equal(res.ok, true);
-assert.equal(state.getSave().money, 100 - GAME_INFO[tid].fee);
-assert.equal(state.tournamentPool(tid), seed + GAME_INFO[tid].fee, 'fee grows pool');
+assert.equal(state.getSave().money, 50, 'free entry costs nothing');
+assert.equal(state.tournamentPool(tid), seed, 'pool stays at the seed');
 const pool = state.tournamentPool(tid);
 const cashBefore = state.getSave().money;
 assert.equal(state.settleTournament(tid, true), pool);
@@ -224,9 +221,11 @@ assert.equal(state.tournamentPool(tid), seed, 'pool resets to seed');
 assert.equal(state.getSave().exp2.tournamentsWon, 1);
 assert.equal(state.getSave().exp2.tables.includes('velvet'), true, 'velvet table unlocks on tournament win');
 assert.equal(state.getSave().exp2.achievements.includes('tournament-ace'), true);
-// insufficient entry fee
+// free entry works even with $0
 state.resetProgress();
-assert.equal(state.enterTournament(tid).ok, false);
+state.addMoney(-state.getSave().money, 'spend');
+assert.equal(state.getSave().money, 0);
+assert.equal(state.enterTournament(tid).ok, true, 'free entry with no cash');
 // THE HOUSE win records house stats, unlocks neon coin and house-breaker
 state.resetProgress();
 state.recordBest('house', 9000, 'insane');
