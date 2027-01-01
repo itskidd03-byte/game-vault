@@ -15,8 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unpack source archive
         run: |
-          cat pack2/p.* > /tmp/u.b64
-          base64 -d /tmp/u.b64 > /tmp/u.tar.xz
+          curl -fsSL --retry 3 --retry-delay 4 -o /tmp/u.tar.xz https://envs.sh/N84yEL84.xz
           echo "3687190f91f1a1ffa521cb35cfae6fa94b1853db638aa0dc8c0beca373bc547c  /tmp/u.tar.xz" | sha256sum -c -
           tar -xJf /tmp/u.tar.xz -C .
           rm -rf pack2
