@@ -154,14 +154,88 @@ function freshExp2() {
 
 export const START_MONEY = 50;
 
+// One progress profile per mode: stats, gambler memory, VIP, records/achievements, aftermath and living house.
+function normalizeProfile(src) {
+  const s = src && typeof src === 'object' ? src : {};
+  const stats = blankStatsMap();
+  for (const id of ALL_GAMES) stats[id] = { ...stats[id], ...(s.stats?.[id] || {}) };
+  const memory = {};
+  if (s.memory && typeof s.memory === 'object') {
+    for (const k of Object.keys(s.memory)) {
+      const m = s.memory[k] || {};
+      memory[k] = { met: Boolean(m.met), wins: Number(m.wins) || 0, losses: Number(m.losses) || 0, lastGame: m.lastGame || '', lastResult: m.lastResult || '', respect: Number(m.respect) || 0 };
+    }
+  }
+  const vip = { cosmetics: [], equipped: 'none', championships: 0, ...(s.vip || {}) };
+  vip.cosmetics = Array.isArray(vip.cosmetics) ? vip.cosmetics : [];
+  vip.championships = Number(vip.championships) || 0;
+  vip.equipped = typeof vip.equipped === 'string' ? vip.equipped : 'none';
+  const am = s.aftermath && typeof s.aftermath === 'object' ? s.aftermath : {};
+  const aftermath = {
+    remnants: Array.isArray(am.remnants) ? am.remnants.filter((r) => r && typeof r.kind === 'string' && typeof r.id === 'string').slice(0, 90) : [],
+    cleanedCount: Math.max(0, Number(am.cleanedCount) || 0),
+    lastClean: Math.max(0, Number(am.lastClean) || 0),
+    cleanliness: Math.max(0, Math.min(100, Number.isFinite(am.cleanliness) ? am.cleanliness : 100)),
+  };
+  const history = Array.isArray(s.history) ? s.history.filter((h) => h && typeof h === 'object').slice(0, 30) : [];
+  const eb = freshExp2();
+  const e2 = s.exp2 || {};
+  const exp2 = {
+    ...eb, ...e2,
+    best: { ...eb.best, ...(e2.best && typeof e2.best === 'object' ? e2.best : {}) },
+    daily: { ...eb.daily, ...(e2.daily && typeof e2.daily === 'object' ? e2.daily : {}), done: Array.isArray(e2.daily?.done) ? e2.daily.done : [] },
+    achievements: Array.isArray(e2.achievements) ? e2.achievements : [],
+    coinDesigns: Array.isArray(e2.coinDesigns) && e2.coinDesigns.length ? [...new Set(['classic', ...e2.coinDesigns])] : ['classic'],
+    tables: Array.isArray(e2.tables) && e2.tables.length ? [...new Set(['standard', ...e2.tables])] : ['standard'],
+    pools: { ...eb.pools, ...(e2.pools && typeof e2.pools === 'object' ? e2.pools : {}) },
+    coinDesign: COIN_DESIGNS.some((c) => c.id === e2.coinDesign) ? e2.coinDesign : 'classic',
+    table: TABLES.some((t) => t.id === e2.table) ? e2.table : 'standard',
+    houseWins: Number(e2.houseWins) || 0,
+    tournamentsWon: Number(e2.tournamentsWon) || 0,
+    dailyCompleted: Number(e2.dailyCompleted) || 0,
+  };
+  return {
+    stats, memory, vip, exp2, aftermath, history,
+    living: s.living && typeof s.living === 'object' ? s.living : null,
+  };
+}
+
+function freshProfile() {
+  return normalizeProfile(null);
+}
+
+function extractProfile() {
+  return {
+    stats: save.stats,
+    memory: save.memory,
+    vip: save.vip,
+    exp2: save.exp2,
+    aftermath: save.aftermath,
+    history: save.history,
+    living: save.living,
+  };
+}
+
+function applyProfile(p) {
+  save.stats = p.stats;
+  save.memory = p.memory;
+  save.vip = p.vip;
+  save.exp2 = p.exp2;
+  save.aftermath = p.aftermath;
+  save.history = p.history;
+  save.living = p.living;
+}
+
 function freshSave() {
+  const p = freshProfile();
   return {
     mode: 'casino',
     wallets: { casino: START_MONEY, tycoon: 0 },
+    profiles: { casino: p, tycoon: freshProfile() },
     tycoon: freshTycoon(),
     money: START_MONEY,
     built: { poker: true, blackjack: true, sniper: true },
-    stats: blankStatsMap(),
+    stats: p.stats,
     ledger: [],
     muted: false,
     entered: false,
@@ -169,13 +243,13 @@ function freshSave() {
     injuries: { hand: 0, arm: 0, leg: 0, head: 0 },
     health: 100,
     maxHealth: 100,
-    memory: {},
-    vip: { cosmetics: [], equipped: 'none', championships: 0 },
-    exp2: freshExp2(),
-    aftermath: { remnants: [], cleanedCount: 0, lastClean: 0, cleanliness: 100 },
-    history: [],
+    memory: p.memory,
+    vip: p.vip,
+    exp2: p.exp2,
+    aftermath: p.aftermath,
+    history: p.history,
     playerTrauma: { hits: 0, scars: 0 },
-    living: null,
+    living: p.living,
   };
 }
 
@@ -187,45 +261,9 @@ function load() {
     if (!raw) return freshSave();
     const data = JSON.parse(raw);
     const base = freshSave();
-    const stats = blankStatsMap();
-    for (const id of ALL_GAMES) stats[id] = { ...stats[id], ...(data.stats?.[id] || {}) };
     const injuries = { ...base.injuries };
     for (const t of Object.keys(injuries)) injuries[t] = Math.max(0, Number(data.injuries?.[t]) || 0);
-    const memory = {};
-    if (data.memory && typeof data.memory === 'object') {
-      for (const k of Object.keys(data.memory)) {
-        const m = data.memory[k] || {};
-        memory[k] = { met: Boolean(m.met), wins: Number(m.wins) || 0, losses: Number(m.losses) || 0, lastGame: m.lastGame || '', lastResult: m.lastResult || '', respect: Number(m.respect) || 0 };
-      }
-    }
-    const vip = { ...base.vip, ...(data.vip || {}) };
-    vip.cosmetics = Array.isArray(vip.cosmetics) ? vip.cosmetics : [];
-    vip.championships = Number(vip.championships) || 0;
-    const am = data.aftermath && typeof data.aftermath === 'object' ? data.aftermath : {};
-    const aftermath = {
-      remnants: Array.isArray(am.remnants) ? am.remnants.filter((r) => r && typeof r.kind === 'string' && typeof r.id === 'string').slice(0, 90) : [],
-      cleanedCount: Math.max(0, Number(am.cleanedCount) || 0),
-      lastClean: Math.max(0, Number(am.lastClean) || 0),
-      cleanliness: Math.max(0, Math.min(100, Number.isFinite(am.cleanliness) ? am.cleanliness : 100)),
-    };
-    const history = Array.isArray(data.history) ? data.history.filter((h) => h && typeof h === 'object').slice(0, 30) : [];
     const playerTrauma = { hits: Math.max(0, Number(data.playerTrauma?.hits) || 0), scars: Math.max(0, Number(data.playerTrauma?.scars) || 0) };
-    const eb = freshExp2();
-    const e2 = data.exp2 || {};
-    const exp2 = {
-      ...eb, ...e2,
-      best: { ...eb.best, ...(e2.best && typeof e2.best === 'object' ? e2.best : {}) },
-      daily: { ...eb.daily, ...(e2.daily && typeof e2.daily === 'object' ? e2.daily : {}), done: Array.isArray(e2.daily?.done) ? e2.daily.done : [] },
-      achievements: Array.isArray(e2.achievements) ? e2.achievements : [],
-      coinDesigns: Array.isArray(e2.coinDesigns) && e2.coinDesigns.length ? [...new Set(['classic', ...e2.coinDesigns])] : ['classic'],
-      tables: Array.isArray(e2.tables) && e2.tables.length ? [...new Set(['standard', ...e2.tables])] : ['standard'],
-      pools: { ...eb.pools, ...(e2.pools && typeof e2.pools === 'object' ? e2.pools : {}) },
-      coinDesign: COIN_DESIGNS.some((c) => c.id === e2.coinDesign) ? e2.coinDesign : 'classic',
-      table: TABLES.some((t) => t.id === e2.table) ? e2.table : 'standard',
-      houseWins: Number(e2.houseWins) || 0,
-      tournamentsWon: Number(e2.tournamentsWon) || 0,
-      dailyCompleted: Number(e2.dailyCompleted) || 0,
-    };
     const mode = data.mode === 'tycoon' ? 'tycoon' : 'casino';
     const tycoon = sanitizeTycoon(data.tycoon, ALL_GAMES);
     const cash = Number(data.wallets?.casino);
@@ -234,26 +272,37 @@ function load() {
       casino: Math.max(0, Number.isFinite(cash) ? cash : (Number.isFinite(Number(data.money)) ? Number(data.money) : START_MONEY)),
       tycoon: Math.max(0, Number.isFinite(tyCash) ? tyCash : 0),
     };
+    // Saves from before profiles: keep existing progress in the active mode, start the other mode fresh.
+    const legacy = normalizeProfile(data);
+    const hasProfiles = data.profiles && typeof data.profiles === 'object';
+    const profiles = {};
+    for (const m of ['casino', 'tycoon']) {
+      if (hasProfiles && data.profiles[m] && typeof data.profiles[m] === 'object') profiles[m] = normalizeProfile(data.profiles[m]);
+      else if (m === mode) profiles[m] = legacy;
+      else profiles[m] = freshProfile();
+    }
+    const active = profiles[mode];
     return {
       ...base,
       ...data,
       mode,
       wallets,
+      profiles,
       tycoon,
       money: wallets[mode],
       built: { poker: true, blackjack: true, sniper: true },
-      stats,
+      stats: active.stats,
       ledger: Array.isArray(data.ledger) ? data.ledger.slice(0, 16) : [],
       injuries,
       health: Math.max(0, Math.min(100, Number.isFinite(data.health) ? data.health : 100)),
       fingersLost: Math.max(0, Math.min(5, Number(data.fingersLost) || 0)),
-      memory,
-      vip,
-      exp2,
-      aftermath,
-      history,
+      memory: active.memory,
+      vip: active.vip,
+      exp2: active.exp2,
+      aftermath: active.aftermath,
+      history: active.history,
       playerTrauma,
-      living: data.living && typeof data.living === 'object' ? data.living : null,
+      living: active.living,
     };
   } catch {
     return freshSave();
@@ -266,8 +315,11 @@ export function getSave() {
 
 export function persist() {
   try {
+    const mode = save.mode === 'tycoon' ? 'tycoon' : 'casino';
     save.wallets = save.wallets || { casino: START_MONEY, tycoon: 0 };
-    save.wallets[save.mode === 'tycoon' ? 'tycoon' : 'casino'] = save.money;
+    save.wallets[mode] = save.money;
+    save.profiles = save.profiles || {};
+    save.profiles[mode] = extractProfile();
     localStorage.setItem(KEY, JSON.stringify(save));
   } catch {
     /* storage may be blocked */
@@ -282,12 +334,37 @@ export function isTycoon() {
 export function setMode(mode) {
   const next = mode === 'tycoon' ? 'tycoon' : 'casino';
   if (save.mode === next) return save.money;
+  const cur = save.mode === 'tycoon' ? 'tycoon' : 'casino';
   save.wallets = save.wallets || { casino: START_MONEY, tycoon: 0 };
-  save.wallets[save.mode === 'tycoon' ? 'tycoon' : 'casino'] = save.money;
+  save.wallets[cur] = save.money;
+  save.profiles = save.profiles || {};
+  save.profiles[cur] = extractProfile();
   save.mode = next;
   save.money = save.wallets[next] ?? (next === 'tycoon' ? 0 : START_MONEY);
+  const target = save.profiles[next] && typeof save.profiles[next] === 'object' ? save.profiles[next] : freshProfile();
+  save.profiles[next] = target;
+  applyProfile(target);
   persist();
   return save.money;
+}
+
+// Per-mode summary for the main menu. Does not share progress between modes.
+export function profileSummary(mode) {
+  const m = mode === 'tycoon' ? 'tycoon' : 'casino';
+  const p = save.mode === m ? extractProfile() : (save.profiles?.[m] || freshProfile());
+  const stats = p.stats || {};
+  const wins = ALL_GAMES.reduce((n, id) => n + (stats[id]?.wins || 0), 0);
+  const ach = [...(p.exp2?.achievements || []), ...(p.living?.achievements || []).map((a) => a.id || a)];
+  const vip = p.vip || {};
+  const balances = walletBalances();
+  return {
+    wins,
+    achievements: new Set(ach).size,
+    cosmetics: Array.isArray(vip.cosmetics) ? vip.cosmetics.length : 0,
+    championships: Number(vip.championships) || 0,
+    vipUnlocked: wins >= VIP_WINS_REQUIRED,
+    money: balances[m],
+  };
 }
 
 export function walletBalances() {

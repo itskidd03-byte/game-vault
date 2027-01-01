@@ -402,4 +402,74 @@ assert.equal(state.isOpen('chess'), false, 'tycoon reset locks other games');
 state.setMode('casino');
 state.resetProgress();
 
+// ---------------- Mode profiles: stats, achievements and VIP stay separate ----------------
+state.setMode('casino');
+state.resetProgress();
+for (let i = 0; i < 5; i++) state.recordResult('chess', true, 150);
+state.recordMemory('silas', true, 'chess');
+state.unlockCosmetic('brass-knuckles');
+state.equipCosmetic('brass-knuckles');
+state.recordResult('coinflip', true, 10);
+state.recordBest('coinflip', 150, 'hard');
+living.watchCameras(25);
+assert.equal(state.isVipUnlocked(), true, 'casino VIP opens from casino wins');
+assert.equal(state.getSave().vip.cosmetics.includes('brass-knuckles'), true, 'casino cosmetic owned');
+assert.equal(state.getSave().exp2.achievements.includes('coin-keeper'), true, 'casino achievement earned');
+assert.equal(state.getMemory('silas')?.wins, 1, 'casino gambler memory saved');
+assert.ok(living.ensure().achievements.some((a) => a.id === 'observer'), 'casino living achievement saved');
+const casinoWins = state.totalWins();
+assert.equal(casinoWins, 6, 'casino win count');
+// Switch to Tycoon: everything starts clean.
+state.setMode('tycoon');
+assert.equal(state.totalWins(), 0, 'tycoon starts with 0 wins');
+assert.equal(state.isVipUnlocked(), false, 'casino VIP progress does not open tycoon VIP');
+assert.equal(state.getSave().vip.cosmetics.length, 0, 'casino cosmetics do not move to tycoon');
+assert.equal(state.getSave().vip.equipped, 'none', 'casino equipped cosmetic does not move to tycoon');
+assert.equal(state.getMemory('silas'), null, 'casino gambler memory is not in tycoon');
+assert.equal(state.getBest('coinflip'), null, 'casino personal best is not in tycoon');
+assert.equal(state.getSave().exp2.achievements.length, 0, 'casino achievements are not in tycoon');
+assert.equal(state.getSave().exp2.coinDesigns.includes('obsidian'), false, 'casino coin unlock is not in tycoon');
+const tyLive = living.ensure();
+assert.equal(tyLive.achievements.length, 0, 'tycoon living achievements start empty');
+assert.equal(tyLive.story.clues.length, 0, 'tycoon story clues start empty');
+// Tycoon progress stays in Tycoon.
+state.recordResult('poker', true, 300);
+state.recordMemory('vera', true, 'poker');
+state.recordBest('coinflip', 77, 'easy');
+assert.equal(state.totalWins(), 1);
+assert.equal(state.isVipUnlocked(), false, 'tycoon VIP still locked after 1 win');
+assert.equal(state.getSave().vip.cosmetics.length, 0, 'tycoon has no casino cosmetics yet');
+for (let i = 0; i < 4; i++) state.recordResult('poker', true, 300);
+state.checkAutoCosmetics();
+assert.equal(state.isVipUnlocked(), true, 'tycoon VIP opens from tycoon wins');
+assert.equal(state.getSave().vip.cosmetics.includes('brass-knuckles'), true, 'tycoon cosmetic earned separately');
+const tyWins = state.totalWins();
+assert.equal(tyWins, 5);
+// Switch back to Casino: Casino progress is intact and Tycoon progress did not leak in.
+state.setMode('casino');
+assert.equal(state.totalWins(), casinoWins, 'casino wins preserved');
+assert.equal(state.isVipUnlocked(), true, 'casino VIP still open');
+assert.equal(state.getSave().vip.cosmetics.includes('brass-knuckles'), true);
+assert.equal(state.getSave().vip.equipped, 'brass-knuckles', 'casino equipped cosmetic preserved');
+assert.equal(state.getMemory('silas')?.wins, 1, 'casino memory preserved');
+assert.equal(state.getMemory('vera'), null, 'tycoon gambler memory does not appear in casino');
+assert.equal(state.getBest('coinflip').score, 150, 'casino best preserved');
+assert.equal(state.getSave().exp2.achievements.includes('coin-keeper'), true);
+assert.equal(living.ensure().achievements.some((a) => a.id === 'observer'), true, 'casino living progress preserved');
+assert.equal(state.getSave().exp2.coinDesigns.includes('obsidian'), false, 'casino coin unlocks stay as casino left them');
+// Switch back to Tycoon: Tycoon progress is still there and Casino additions stay out.
+state.setMode('tycoon');
+assert.equal(state.totalWins(), tyWins, 'tycoon wins preserved');
+assert.equal(state.getMemory('vera')?.wins, 1, 'tycoon memory preserved');
+assert.equal(state.getMemory('silas'), null, 'casino memory did not leak into tycoon');
+assert.equal(state.getBest('coinflip').score, 77, 'tycoon best preserved');
+assert.equal(living.ensure().achievements.length, 0, 'tycoon living progress stays separate');
+// Both profiles are stored in the save file.
+const savedModes = JSON.parse(localStorage.getItem('gamevault-save-v1'));
+assert.ok(savedModes.profiles?.casino && savedModes.profiles?.tycoon, 'both mode profiles are saved');
+assert.equal(savedModes.profiles.casino.stats.chess.wins, 5, 'casino profile stored separately');
+assert.equal(savedModes.profiles.tycoon.stats.poker.wins, 5, 'tycoon profile stored separately');
+state.setMode('casino');
+state.resetProgress();
+
 console.log('ALL TESTS PASSED');

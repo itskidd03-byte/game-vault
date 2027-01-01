@@ -237,9 +237,12 @@ syncAll();
 // ---------------- Start screen ----------------
 function renderStartSave() {
   const save = state.getSave();
-  const bal = state.walletBalances();
+  const casino = state.profileSummary('casino');
+  const tycoon = state.profileSummary('tycoon');
   const ts = state.tycoonSummary();
-  const saved = save.entered ? `SAVED: CASINO ${formatMoney(bal.casino)} · TYCOON ${formatMoney(bal.tycoon)} (${ts.vaults}/${ts.totalVaults} VAULTS, ${ts.games}/${ts.totalGames} GAMES) · ${totalWins()} CAREER WINS` : 'CASINO starts with $50 and every game open. TYCOON starts with poker only and $0.';
+  const saved = save.entered
+    ? `SAVED · CASINO ${formatMoney(casino.money)} · ${casino.wins} WINS · ${casino.achievements} ACHIEVEMENTS · VIP ${casino.vipUnlocked ? 'OPEN' : `${Math.min(casino.wins, VIP_WINS_REQUIRED)}/${VIP_WINS_REQUIRED}`}  |  TYCOON ${formatMoney(tycoon.money)} · ${tycoon.wins} WINS · ${tycoon.achievements} ACHIEVEMENTS · ${ts.vaults}/${ts.totalVaults} VAULTS, ${ts.games}/${ts.totalGames} GAMES`
+    : 'CASINO starts with $50 and every game open. TYCOON starts with poker only and $0. Stats, achievements and VIP progress stay separate.';
   els.startSave.textContent = saved;
   document.body.dataset.mode = save.mode || 'casino';
 }
@@ -284,6 +287,7 @@ function returnToMenu() {
   closeSelect();
   hub.leave();
   entered = false;
+  livingUI.close?.();
   els.hubHud.classList.add('hidden');
   els.labels.classList.add('hidden');
   els.overlay.classList.add('hidden');
