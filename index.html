@@ -24,6 +24,7 @@
                 <div class="brand-sub">VICIOUS CONSEQUENCES</div>
               </div>
             </div>
+            <div class="hub-tags" id="hub-tags"></div>
             <div class="wallet-chip" id="hub-wallet"><span class="wallet-label">CASH</span><span id="hub-money">$0</span></div>
             <div class="hub-actions">
               <button class="btn-outline" id="btn-games" type="button">GAMES</button>
@@ -47,7 +48,8 @@
           <div class="tagline">VICIOUS CONSEQUENCES</div>
           <p class="start-copy">
             The vault floor is empty. One chess table is all you own. Win games, earn cash, build the poker room,
-            the blackjack den and the sniper range. Then step up to the giant vault door and try to walk out alive.
+            the blackjack den and the sniper range. Then descend into the Underground Wing: 14 harder rooms, a shared
+            injury system, a medical bay and the VIP Championship. Every opponent remembers your name.
           </p>
           <div class="start-warn">Fictional casino consequences only. No real weapons, no real harm.</div>
           <button id="btn-enter" class="btn-primary big" type="button">ENTER THE VAULT</button>
@@ -68,8 +70,14 @@
               <button class="btn-outline" id="btn-sel-close" type="button">BACK TO ROOM</button>
             </div>
           </div>
+          <div class="sel-tabs" id="sel-tabs">
+            <button type="button" class="sel-tab active" data-tab="vault">THE VAULT</button>
+            <button type="button" class="sel-tab" data-tab="expansion">UNDERGROUND · 14 GAMES</button>
+            <button type="button" class="sel-tab" data-tab="vip">VIP LOUNGE</button>
+            <button type="button" class="sel-tab" data-tab="medical">MEDICAL BAY</button>
+          </div>
           <div id="game-cards" class="game-cards"></div>
-          <div class="select-cols">
+          <div class="select-cols" id="select-cols">
             <div class="panel-box">
               <h3>HALL OF WINNERS</h3>
               <div id="leaderboard" class="leader-list"></div>

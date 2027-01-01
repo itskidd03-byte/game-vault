@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GAME_INFO, formatMoney } from './state.js';
+import { GAME_INFO, formatMoney, getSave } from './state.js';
 import { sfx } from './audio.js';
 
 const WALL_X = 12;
@@ -852,6 +852,49 @@ export function createHub({ canvas, audio, onStation, onVault }) {
   scene.add(smoke);
 
   // ---------------- DOM labels ----------------
+  // ---- Expansion wing door, medical bay and VIP lounge (always open) ----
+  {
+    const wing = new THREE.Group();
+    box(wing, 3.0, 3.4, 0.4, steelDark, 0, 1.7, -0.1);
+    box(wing, 2.2, 2.6, 0.26, std(0x160f14, { roughness: 0.55 }), 0, 1.3, 0.14);
+    box(wing, 2.5, 0.32, 0.5, std(0x241012, { roughness: 0.5 }), 0, 3.52, 0.02);
+    const neon = std(0xff3b3b, { emissive: 0xff2a2a, emissiveIntensity: 2.4, roughness: 0.4 });
+    box(wing, 2.2, 0.08, 0.08, neon, 0, 2.66, 0.3);
+    box(wing, 0.1, 2.4, 0.08, neon, -1.05, 1.35, 0.3);
+    box(wing, 0.1, 2.4, 0.08, neon, 1.05, 1.35, 0.3);
+    const goldGlow = std(0xffcf7a, { emissive: 0xffb24a, emissiveIntensity: 1.7, roughness: 0.4 });
+    box(wing, 0.55, 0.55, 0.1, goldGlow, -0.55, 1.5, 0.3);
+    box(wing, 0.55, 0.55, 0.1, goldGlow, 0.55, 1.5, 0.3);
+    registerStation('expansion', wing, [-8.7, -8.4], 4.0, 1.7);
+  }
+  {
+    const med = new THREE.Group();
+    box(med, 2.8, 0.55, 0.95, std(0x4a5556, { roughness: 0.65, metalness: 0.3 }), 0, 0.3, 0);
+    box(med, 2.5, 0.18, 0.82, std(0xcfd8d2, { roughness: 0.9 }), 0, 0.72, 0);
+    box(med, 0.8, 0.16, 0.5, std(0xe8efe9, { roughness: 0.9 }), 0.85, 0.86, 0);
+    box(med, 0.9, 1.7, 0.45, std(0x1b2426, { roughness: 0.5, metalness: 0.4 }), 1.35, 0.95, -0.45);
+    cyl(med, 0.07, 0.07, 2.4, steelDark, 0, 1.4, -0.55, 8);
+    const green = std(0x3be38d, { emissive: 0x1fd873, emissiveIntensity: 2.2, roughness: 0.4 });
+    box(med, 0.6, 0.18, 0.14, green, 0, 2.65, -0.55);
+    box(med, 0.18, 0.6, 0.14, green, 0, 2.65, -0.55);
+    registerStation('medical', med, [9.9, -8.2], 3.6, 1.6);
+  }
+  {
+    const vip = new THREE.Group();
+    const velvet = std(0x54102f, { roughness: 0.9 });
+    box(vip, 2.7, 0.85, 0.95, velvet, 0, 0.43, 0);
+    box(vip, 2.7, 0.85, 0.26, velvet, 0, 1.28, -0.36);
+    box(vip, 0.18, 1.15, 0.18, brass, -1.3, 0.58, 0.52);
+    box(vip, 0.18, 1.15, 0.18, brass, 1.3, 0.58, 0.52);
+    box(vip, 0.32, 0.05, 0.8, woodDark, -1.3, 0.38, 0.42);
+    box(vip, 0.32, 0.05, 0.8, woodDark, 1.3, 0.38, 0.42);
+    const vipGlow = std(0xffd27a, { emissive: 0xffb24a, emissiveIntensity: 1.5, roughness: 0.3, metalness: 0.7 });
+    box(vip, 2.6, 0.12, 0.16, vipGlow, 0, 2.35, -0.5);
+    const rope = std(0xb3262c, { roughness: 0.8 });
+    cyl(vip, 0.045, 0.045, 2.3, rope, 0, 1.0, 0.7, 8, 0, 0, Math.PI / 2);
+    registerStation('vip', vip, [-10.0, 2.0], 3.3, 1.7);
+  }
+
   const labels = document.createElement('div');
   labels.id = 'hub-labels';
   const labelsHost = document.getElementById('labels');
@@ -861,6 +904,9 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     poker: { pos: new THREE.Vector3(-6.0, 3.05, -2.5) },
     blackjack: { pos: new THREE.Vector3(6.0, 3.05, -2.5) },
     sniper: { pos: new THREE.Vector3(7.2, 4.0, 5.6) },
+    expansion: { pos: new THREE.Vector3(-10.6, 5.5, -8.4) },
+    medical: { pos: new THREE.Vector3(10.9, 5.5, -8.2) },
+    vip: { pos: new THREE.Vector3(-10.4, 4.8, 2.0) },
   };
   for (const id of Object.keys(labelDefs)) {
     const el = document.createElement('button');
@@ -908,6 +954,10 @@ export function createHub({ canvas, audio, onStation, onVault }) {
       stations[id].z = st.group.position.z;
       blockers.push({ x: st.group.position.x, z: st.group.position.z, r: st.radius });
     }
+    for (const id of ['expansion', 'medical', 'vip']) {
+      const st = stations[id];
+      blockers.push({ x: st.x, z: st.z, r: st.radius });
+    }
     // Lamps for locked rooms stay dim
     for (const id of ['poker', 'blackjack', 'sniper']) {
       if (lamps[id]) lamps[id].group.visible = Boolean(built[id]);
@@ -922,6 +972,9 @@ export function createHub({ canvas, audio, onStation, onVault }) {
       poker: () => built.poker ? ['POKER & ROULETTE — PLAY', 'WIN +$300', 'open'] : ['POKER ROOM — BUILD', `${formatMoney(GAME_INFO.poker.cost)} · CLICK`, money >= GAME_INFO.poker.cost ? 'canbuild' : 'locked'],
       blackjack: () => built.blackjack ? ['BLACKJACK DEN — PLAY', '25 / 21 · FINGERS AT RISK', 'open'] : ['BLACKJACK DEN — BUILD', `${formatMoney(GAME_INFO.blackjack.cost)} · CLICK`, money >= GAME_INFO.blackjack.cost ? 'canbuild' : 'locked'],
       sniper: () => built.sniper ? ['SNIPER RANGE — PLAY', 'WIN +$250', 'open'] : ['SNIPER RANGE — BUILD', `${formatMoney(GAME_INFO.sniper.cost)} · CLICK`, money >= GAME_INFO.sniper.cost ? 'canbuild' : 'locked'],
+      expansion: () => ['UNDERGROUND WING — OPEN', '14 GAMES · CLICK', 'open'],
+      medical: () => ['MEDICAL BAY — OPEN', 'HEAL INJURIES · CLICK', 'open'],
+      vip: () => ['VIP LOUNGE — OPEN', 'LEGENDARY TABLES · CLICK', 'open'],
     };
     for (const id of Object.keys(defs)) {
       const [text, sub, cls] = defs[id]();
@@ -998,7 +1051,7 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
     const ny = -((clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(new THREE.Vector2(nx, ny), camera);
-    const hits = raycaster.intersectObjects([chessGroup, stations.poker.group, stations.blackjack.group, stations.sniper.group, vault], true);
+    const hits = raycaster.intersectObjects([chessGroup, stations.poker.group, stations.blackjack.group, stations.sniper.group, stations.expansion.group, stations.medical.group, stations.vip.group, vault], true);
     for (const h of hits) {
       let o = h.object;
       while (o && !o.userData.station) o = o.parent;
@@ -1013,7 +1066,7 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     const eye = new THREE.Vector3(player.x, 0, player.z);
     let best = null;
     let bestScore = 0.55;
-    for (const id of ['chess', 'poker', 'blackjack', 'sniper']) {
+    for (const id of ['chess', 'poker', 'blackjack', 'sniper', 'expansion', 'medical', 'vip']) {
       const st = stations[id];
       const dx = st.x - player.x;
       const dz = st.z - player.z;
@@ -1143,7 +1196,10 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     const len = Math.hypot(f, s);
     if (len > 0.05) {
       if (len > 1) { f /= len; s /= len; }
-      const speed = 3.3;
+      const legInj = getSave().injuries?.leg || 0;
+      const moveFactor = Math.max(0.4, 1 - 0.18 * legInj);
+      const limping = legInj > 0;
+      const speed = 3.3 * moveFactor;
       const sin = Math.sin(player.yaw);
       const cos = Math.cos(player.yaw);
       const nx = player.x + (-sin * f + cos * s) * speed * dt;
@@ -1164,8 +1220,8 @@ export function createHub({ canvas, audio, onStation, onVault }) {
       player.z = THREE.MathUtils.clamp(cz, -WALL_Z + 0.85, WALL_Z - 0.85);
       const moving = Math.hypot(f, s) > 0.1;
       if (moving) {
-        player.stepPhase += dt * 7.8;
-        player.bob += dt * 7.8;
+        player.stepPhase += dt * 7.8 * moveFactor;
+        player.bob += dt * 7.8 * moveFactor;
         const stepNow = Math.sin(player.stepPhase);
         if (stepNow < -0.92 && stepAccum <= 0) {
           sfx.step(Math.floor(player.stepPhase / Math.PI) % 2 === 0);
@@ -1176,9 +1232,10 @@ export function createHub({ canvas, audio, onStation, onVault }) {
         player.bob += dt * 1.2;
       }
     }
-    const bobY = Math.abs(Math.sin(player.bob)) * 0.035;
+    const legHurt = (getSave().injuries?.leg || 0) > 0;
+    const bobY = Math.abs(Math.sin(player.bob)) * (legHurt ? 0.045 : 0.035) + (legHurt ? Math.abs(Math.sin(player.bob * 0.5)) * 0.055 : 0);
     camera.position.set(player.x, player.y + bobY, player.z);
-    camera.rotation.set(player.pitch, player.yaw, Math.sin(player.bob * 0.5) * 0.006);
+    camera.rotation.set(player.pitch, player.yaw, Math.sin(player.bob * 0.5) * (legHurt ? 0.028 : 0.006));
   }
 
   function updateLabels() {

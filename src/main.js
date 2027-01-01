@@ -1,14 +1,42 @@
 import './style.css';
+import './expansion.css';
 import * as state from './state.js';
-import { GAME_INFO, ORDER, formatMoney, topWinners } from './state.js';
+import {
+  GAME_INFO, ORDER, EXPANSION_ORDER, ALL_GAMES, COSMETICS, VIP_WINS_REQUIRED,
+  formatMoney, topWinners, isVipUnlocked, totalWins, bestStreakAny, winsDistinctGames,
+} from './state.js';
+import * as consequences from './consequences.js';
+import { GAMBLERS, gamblerFor } from './gamblers.js';
 import * as audio from './audio.js';
 import { createHub } from './hub.js';
 import { mountChess } from './chess.js';
 import { mountPoker } from './poker.js';
 import { mountBlackjack } from './blackjack.js';
 import { mountSniper } from './sniper.js';
+import { mountDeathDice } from './deathdice.js';
+import { mountRouletteWheel } from './roulettewheel.js';
+import { mountDoubleOrNothing } from './doubleornothing.js';
+import { mountFiveCardDraw } from './fivecarddraw.js';
+import { mountWheelOfMisfortune } from './wheelofmisfortune.js';
+import { mountArmWrestling } from './armwrestling.js';
+import { mountLiarsDice } from './liarsdice.js';
+import { mountExecutionChess } from './executionchess.js';
+import { mountLastManStanding } from './lastmanstanding.js';
+import { mountQuickDraw } from './quickdraw.js';
+import { mountGauntlet } from './gauntlet.js';
+import { mountGlassWalk } from './glasswalk.js';
+import { mountCountdown } from './countdown.js';
+import { mountPit } from './pit.js';
+import { mountVipChampionship } from './vip.js';
 
-const MODULES = { chess: mountChess, poker: mountPoker, blackjack: mountBlackjack, sniper: mountSniper };
+const MODULES = {
+  chess: mountChess, poker: mountPoker, blackjack: mountBlackjack, sniper: mountSniper,
+  deathdice: mountDeathDice, roulettewheel: mountRouletteWheel, doubleornothing: mountDoubleOrNothing,
+  fivecarddraw: mountFiveCardDraw, wheelofmisfortune: mountWheelOfMisfortune, armwrestling: mountArmWrestling,
+  liarsdice: mountLiarsDice, executionchess: mountExecutionChess, lastmanstanding: mountLastManStanding,
+  quickdraw: mountQuickDraw, gauntlet: mountGauntlet, glasswalk: mountGlassWalk, countdown: mountCountdown,
+  pit: mountPit, vipchampionship: mountVipChampionship,
+};
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -17,9 +45,14 @@ const els = {
   enter: $('btn-enter'),
   hub: $('hub'),
   hubHud: $('hub-hud'),
+  hubTags: $('hub-tags'),
   labels: $('labels'),
   select: $('select-screen'),
+  tabs: $('sel-tabs'),
+  cols: $('select-cols'),
   cards: $('game-cards'),
+  selKicker: document.querySelector('#select-screen .select-head .kicker'),
+  selTitle: document.querySelector('#select-screen .select-head h2'),
   overlay: $('game-overlay'),
   stage: $('game-stage'),
   gameTitle: $('game-title'),
@@ -35,6 +68,7 @@ const els = {
 
 let hub = null;
 let selectHighlight = null;
+let activeTab = 'vault';
 let resetArmed = false;
 let resetTimer = null;
 let toastTimer = null;
@@ -72,10 +106,26 @@ function syncWallet() {
   els.gameMoney.textContent = txt;
 }
 
+function syncHubTags() {
+  if (!els.hubTags) return;
+  const save = state.getSave();
+  const tags = [];
+  if (isVipUnlocked()) tags.push('<span class="htag vip">VIP</span>');
+  const inj = consequences.summary();
+  if (inj.length) tags.push(`<span class="htag hurt">INJURIES ${consequences.injuryCount()} · HP ${save.health}</span>`);
+  if (save.vip.equipped && save.vip.equipped !== 'none') {
+    const c = COSMETICS.find((x) => x.id === save.vip.equipped);
+    if (c) tags.push(`<span class="htag gold">${c.name}</span>`);
+  }
+  els.hubTags.innerHTML = tags.join('');
+}
+
 function syncAll() {
   const save = state.getSave();
+  state.checkAutoCosmetics();
   syncWallet();
   syncSound();
+  syncHubTags();
   if (hub) {
     hub.setBuilt(save.built);
     hub.refreshLabels(save.built, save.money);
@@ -110,7 +160,7 @@ function renderStartSave() {
   const save = state.getSave();
   if (save.entered) {
     const built = ['poker', 'blackjack', 'sniper'].filter((id) => save.built[id]).length;
-    els.startSave.textContent = `SAVED PROGRESS: ${formatMoney(save.money)} cash · ${built}/3 rooms built`;
+    els.startSave.textContent = `SAVED PROGRESS: ${formatMoney(save.money)} cash · ${built}/3 rooms built · ${totalWins()} career wins`;
   } else {
     els.startSave.textContent = 'Progress saves in this browser.';
   }
@@ -138,14 +188,46 @@ els.enter.addEventListener('click', () => {
 });
 
 // ---------------- Select / build panel ----------------
+const TAB_META = {
+  vault: { kicker: 'CHOOSE YOUR GAME', title: 'THE VAULT FLOOR' },
+  expansion: { kicker: 'UNDERGROUND WING · EXPANSION PACK', title: 'THE HOUSE ALWAYS WINS' },
+  vip: { kicker: 'SECRET VIP SECTION', title: 'VIP LOUNGE' },
+  medical: { kicker: 'RECOVERY ROOM', title: 'MEDICAL BAY' },
+};
+
+function paintTabs() {
+  if (!els.tabs) return;
+  els.tabs.querySelectorAll('.sel-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === activeTab));
+  const meta = TAB_META[activeTab] || TAB_META.vault;
+  els.selKicker.textContent = meta.kicker;
+  els.selTitle.textContent = meta.title;
+}
+
+function setTab(tab) {
+  activeTab = tab;
+  selectHighlight = null;
+  paintTabs();
+  syncAll();
+  els.select.querySelector('.select-card')?.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function statLine(id) {
+  const st = state.getSave().stats[id] || { wins: 0, losses: 0, bestStreak: 0, earned: 0 };
+  return `W ${st.wins} · L ${st.losses} · BEST STREAK ${st.bestStreak} · EARNED ${formatMoney(st.earned)}`;
+}
+
 function renderCards() {
+  if (!els.cards) return;
+  if (activeTab === 'vip') { renderVipPanel(); return; }
+  if (activeTab === 'medical') { renderMedicalPanel(); return; }
+  els.cols.classList.remove('hidden');
   const save = state.getSave();
+  const ids = activeTab === 'expansion' ? EXPANSION_ORDER : ORDER;
   els.cards.innerHTML = '';
-  for (const id of ORDER) {
+  for (const id of ids) {
     const info = GAME_INFO[id];
     const open = state.isOpen(id);
     const cost = info.cost;
-    const st = save.stats[id] || { wins: 0, losses: 0, bestStreak: 0, earned: 0 };
     const card = document.createElement('div');
     card.className = `gcard ${open ? '' : 'locked'}${selectHighlight === id ? ' highlight' : ''}`;
     card.style.borderColor = selectHighlight === id ? 'rgba(217,165,76,.85)' : '';
@@ -153,12 +235,14 @@ function renderCards() {
     card.dataset.game = id;
     const can = state.canBuild(id);
     const shortfall = Math.max(0, cost - save.money);
+    const g = gamblerFor(id);
+    const isExpansion = EXPANSION_ORDER.includes(id);
     card.innerHTML = `
-      <div class="g-tag">${open ? 'OPEN · CLICK TO PLAY' : id === 'chess' ? '' : can ? 'READY TO BUILD' : 'LOCKED ROOM'}</div>
+      <div class="g-tag">${isExpansion ? `OPEN · UNDERGROUND ROOM · ${g.short}` : open ? 'OPEN · CLICK TO PLAY' : id === 'chess' ? '' : can ? 'READY TO BUILD' : 'LOCKED ROOM'}</div>
       <h3>${info.name}</h3>
       <p>${info.desc}</p>
-      <div class="g-req">${open ? info.earn : `BUILD COST: ${formatMoney(cost)}${shortfall > 0 ? ` · NEED ${formatMoney(shortfall)} MORE` : ' · YOU CAN BUILD IT'}`}</div>
-      <div class="g-stat">W ${st.wins} · L ${st.losses} · BEST STREAK ${st.bestStreak} · EARNED ${formatMoney(st.earned)}</div>
+      <div class="g-req">${isExpansion ? info.earn : open ? info.earn : `BUILD COST: ${formatMoney(cost)}${shortfall > 0 ? ` · NEED ${formatMoney(shortfall)} MORE` : ' · YOU CAN BUILD IT'}`}</div>
+      <div class="g-stat">${statLine(id)}</div>
       <div class="g-actions"></div>
     `;
     const actions = card.querySelector('.g-actions');
@@ -173,6 +257,8 @@ function renderCards() {
       actions.appendChild(play);
       if (id === 'chess') {
         actions.appendChild(helpBtn('How chess pays: win +$150, draw +$20. No consequence at this table.'));
+      } else {
+        actions.appendChild(helpBtn(info.desc + ' Win payout: ' + formatMoney(info.payout) + '. The gambler remembers you after the match.'));
       }
     } else {
       const build = document.createElement('button');
@@ -199,6 +285,132 @@ function helpBtn(text) {
   return b;
 }
 
+// ---------------- VIP panel ----------------
+function renderVipPanel() {
+  els.cols.classList.add('hidden');
+  const save = state.getSave();
+  const unlocked = isVipUnlocked();
+  const wins = totalWins();
+  const board = topWinners(8);
+  const legends = GAMBLERS.filter((g) => g.difficulty === 'legendary' || ['rook', 'hex', 'viper'].includes(g.id));
+  const cosHtml = COSMETICS.map((c) => {
+    const owned = save.vip.cosmetics.includes(c.id);
+    const equipped = save.vip.equipped === c.id;
+    return `<div class="vip-cos ${owned ? 'owned' : 'locked'}">
+      <div class="vip-cos-name">${c.name}</div>
+      <div class="vip-cos-desc">${c.desc}</div>
+      <div class="vip-cos-req">${owned ? (equipped ? 'EQUIPPED' : 'IN YOUR WARDROBE') : 'LOCKED · ' + c.hint.toUpperCase()}</div>
+      ${owned ? `<button type="button" class="btn-outline gold" data-cos="${c.id}" ${equipped ? 'disabled' : ''}>${equipped ? 'EQUIPPED' : 'EQUIP'}</button>` : `<button type="button" class="btn-outline" disabled>LOCKED</button>`}
+    </div>`;
+  }).join('');
+  const boardHtml = board.length
+    ? board.map((r, i) => `<div class="leader-row"><span>${i + 1}. ${r.vip ? '♛ ' : ''}${r.name} · ${r.wins} win${r.wins > 1 ? 's' : ''} · best streak ${r.best}</span><span>${formatMoney(r.earned)}</span></div>`).join('')
+    : '<div class="leader-empty">No VIP winners yet. The velvet rope is still closed.</div>';
+  els.cards.innerHTML = `
+    <div class="vip-panel">
+      <div class="vip-hero ${unlocked ? 'open' : 'locked'}">
+        <div class="vip-hero-left">
+          <div class="kicker">${unlocked ? 'ACCESS GRANTED · LEGENDARY CIRCUIT' : 'ACCESS DENIED · VIP ROPE'}</div>
+          <h3>${unlocked ? 'WELCOME TO THE VIP LOUNGE' : 'THE VIP LOUNGE IS SEALED'}</h3>
+          <p>${unlocked ? 'You have earned the velvet rope. Sit at the private championship table against Madame Vey. Legendary opponents, rare cosmetics, a VIP leaderboard and a multi-game championship are open to you.' : `Win any 5 games anywhere in the vault to open the VIP section. Progress: ${wins} / ${VIP_WINS_REQUIRED} career wins.`}</p>
+          <div class="vip-progress"><i style="width:${Math.min(100, (wins / VIP_WINS_REQUIRED) * 100)}%"></i></div>
+          <div class="vip-hero-actions">
+            <button type="button" class="btn-primary" id="vip-play" ${unlocked ? '' : 'disabled'}>${unlocked ? 'ENTER VIP CHAMPIONSHIP · +$1,000' : `LOCKED · ${Math.max(0, VIP_WINS_REQUIRED - wins)} MORE WINS`}</button>
+            ${unlocked ? '' : '<button type="button" class="btn-outline gold" id="vip-go-exp">OPEN UNDERGROUND GAMES</button>'}
+            ${unlocked ? '<span class="vip-tag">LEGENDARY AI · PRIVATE TABLE · 3 ROUNDS · ONE LOSS ENDS THE RUN</span>' : ''}
+          </div>
+        </div>
+        <div class="vip-crest-big">♛</div>
+      </div>
+      <div class="vip-grid">
+        <div class="panel-box">
+          <h3>LEGENDARY OPPONENTS</h3>
+          <div class="vip-legends">${legends.map((g) => `<div class="vip-legend" style="--g:${g.color};--ga:${g.accent}"><span class="vip-legend-glyph">${g.glyph}</span><div><b>${g.name}</b><small>${g.style} · ${g.difficulty.toUpperCase()}</small></div></div>`).join('')}</div>
+          <p class="vip-small">Private tournaments and hidden challenge rooms unlock with your VIP pass. The championship is the hidden room behind the red rope.</p>
+        </div>
+        <div class="panel-box">
+          <h3>VIP LEADERBOARD</h3>
+          <div class="leader-list">${boardHtml}</div>
+          <div class="vip-small">Multi-game championship titles: ${save.vip.championships || 0} · Distinct games won: ${winsDistinctGames()} / ${ALL_GAMES.length} · Best streak: ${bestStreakAny()}</div>
+        </div>
+        <div class="panel-box vip-cos-box">
+          <h3>RARE COSMETIC REWARDS</h3>
+          <div class="vip-cos-grid">${cosHtml}</div>
+        </div>
+      </div>
+    </div>
+  `;
+  const play = els.cards.querySelector('#vip-play');
+  if (play) play.addEventListener('click', () => {
+    if (!isVipUnlocked()) { toast(`VIP LOUNGE LOCKED — ${VIP_WINS_REQUIRED - totalWins()} more career wins needed.`, 2600); return; }
+    audio.sfx.click(); closeSelect(); openGame('vipchampionship');
+  });
+  const goExp = els.cards.querySelector('#vip-go-exp');
+  if (goExp) goExp.addEventListener('click', () => { audio.sfx.click(); setTab('expansion'); });
+  els.cards.querySelectorAll('[data-cos]').forEach((b) => b.addEventListener('click', () => {
+    audio.sfx.click();
+    state.equipCosmetic(b.dataset.cos);
+    syncAll();
+    toast(`${COSMETICS.find((c) => c.id === b.dataset.cos)?.name || 'COSMETIC'} EQUIPPED.`, 2000);
+  }));
+}
+
+// ---------------- Medical bay panel ----------------
+function renderMedicalPanel() {
+  els.cols.classList.add('hidden');
+  const save = state.getSave();
+  const rows = consequences.summary();
+  const cost = consequences.healCost();
+  const fx = consequences.effects();
+  const clean = rows.length === 0;
+  const canHeal = !clean && save.money >= cost;
+  const injuriesHtml = clean
+    ? '<div class="med-clean">NO INJURIES. STEADY HANDS. FULL HEALTH.</div>'
+    : rows.map((r) => `<div class="med-row" style="--c:${r.color}"><span class="med-ico">${r.icon}</span><div><b>${r.label}${r.count > 1 ? ' ×' + r.count : ''}</b><small>${r.effect}${r.id === 'health' ? ` · ${save.health} / ${save.maxHealth} health` : ''}</small><p>${r.detail}</p></div></div>`).join('');
+  els.cards.innerHTML = `
+    <div class="med-panel">
+      <div class="med-left">
+        <div class="kicker">MEDICAL BAY · RECOVERY ROOM</div>
+        <h3>${clean ? 'FIT FOR THE FLOOR' : 'TREAT YOUR CONSEQUENCES'}</h3>
+        <p>Every room shares one injury engine. Hand injuries slow timed inputs. Arm injuries reduce stability. Leg injuries slow your walk. Head injuries blur your vision. Health loss lowers your survival capacity.</p>
+        <div class="med-health">
+          <div class="xlabel">HEALTH <b>${save.health} / ${save.maxHealth}</b></div>
+          <div class="xhp big"><i style="width:${Math.max(0, (save.health / save.maxHealth) * 100)}%"></i></div>
+        </div>
+        <div class="med-fx">
+          <span>INTERACTION ${Math.round(fx.timeFactor * 100)}%</span>
+          <span>AIM ${Math.round(fx.aimFactor * 100)}%</span>
+          <span>MOVE ${Math.round(fx.moveFactor * 100)}%</span>
+        </div>
+        <div class="med-actions">
+          <button type="button" class="btn-primary big" id="med-heal" ${canHeal ? '' : 'disabled'}>${clean ? 'NO TREATMENT NEEDED' : canHeal ? `TREAT ALL INJURIES — ${formatMoney(cost)}` : `NEED ${formatMoney(Math.max(0, cost - save.money))} MORE`}</button>
+          <button type="button" class="btn-outline" id="med-exp">GO TO UNDERGROUND GAMES</button>
+        </div>
+        <div class="vip-small">The medical bay restores all injuries, full health and all five fingers. Cost: ${formatMoney(cost)}.</div>
+      </div>
+      <div class="med-right">
+        <div class="xlabel">CURRENT CONDITION</div>
+        ${injuriesHtml}
+      </div>
+    </div>
+  `;
+  const heal = els.cards.querySelector('#med-heal');
+  if (heal) heal.addEventListener('click', () => {
+    if (heal.disabled) return;
+    if (consequences.healInMedicalBay()) {
+      audio.sfx.win();
+      flashScreen(150);
+      syncAll();
+      renderMedicalPanel();
+      toast('TREATMENT COMPLETE — INJURIES HEALED, HEALTH RESTORED.', 2600);
+    } else {
+      toast('NOT ENOUGH CASH FOR TREATMENT.', 2000);
+    }
+  });
+  const exp = els.cards.querySelector('#med-exp');
+  if (exp) exp.addEventListener('click', () => { audio.sfx.click(); setTab('expansion'); });
+}
+
 function renderLeaderboard() {
   const rows = topWinners(5);
   if (!rows.length) {
@@ -206,13 +418,13 @@ function renderLeaderboard() {
     return;
   }
   els.leaderboard.innerHTML = rows
-    .map((r, i) => `<div class="leader-row"><span>${i + 1}. ${r.name} · ${r.wins} win${r.wins > 1 ? 's' : ''} · best streak ${r.best}</span><span>${formatMoney(r.earned)}</span></div>`)
+    .map((r, i) => `<div class="leader-row"><span>${i + 1}. ${r.vip ? '♛ ' : ''}${r.name} · ${r.wins} win${r.wins > 1 ? 's' : ''} · best streak ${r.best}</span><span>${formatMoney(r.earned)}</span></div>`)
     .join('');
 }
 
 function renderCareer() {
   const save = state.getSave();
-  const all = ORDER.map((id) => save.stats[id] || { played: 0, wins: 0, losses: 0, streak: 0, bestStreak: 0, earned: 0 });
+  const all = ALL_GAMES.map((id) => save.stats[id] || { played: 0, wins: 0, losses: 0, streak: 0, bestStreak: 0, earned: 0 });
   const wins = all.reduce((a, s) => a + s.wins, 0);
   const losses = all.reduce((a, s) => a + s.losses, 0);
   const best = Math.max(...all.map((s) => s.bestStreak), 0);
@@ -225,11 +437,15 @@ function renderCareer() {
     <div class="career-cell">BEST STREAK<b>${best}</b></div>
     <div class="career-cell">TOTAL EARNED<b>${formatMoney(earned)}</b></div>
     <div class="career-cell">ROOMS BUILT<b>${['poker', 'blackjack', 'sniper'].filter((id) => save.built[id]).length} / 3</b></div>
+    <div class="career-cell">INJURIES<b>${consequences.injuryCount()}</b></div>
+    <div class="career-cell">HEALTH<b>${save.health} / ${save.maxHealth}</b></div>
   `;
 }
 
-function openSelect(highlightId = null) {
+function openSelect(highlightId = null, tab = null) {
+  if (tab) activeTab = tab;
   selectHighlight = highlightId;
+  paintTabs();
   els.select.classList.remove('hidden');
   syncAll();
   if (highlightId) {
@@ -262,6 +478,13 @@ function tryBuild(id) {
 
 function onStation(id) {
   if (!entered) return;
+  if (id === 'expansion') { openSelect(null, 'expansion'); toast('UNDERGROUND WING — 14 harder rooms. Pick a door. All rooms are open.', 3000); return; }
+  if (id === 'medical') { openSelect(null, 'medical'); return; }
+  if (id === 'vip') {
+    openSelect(null, 'vip');
+    toast(isVipUnlocked() ? 'VIP LOUNGE OPEN — the velvet rope lifts.' : `VIP LOUNGE LOCKED — win ${VIP_WINS_REQUIRED} games anywhere to enter.`, 3000);
+    return;
+  }
   if (state.isOpen(id)) {
     closeSelect();
     openGame(id);
@@ -270,10 +493,10 @@ function onStation(id) {
   const info = GAME_INFO[id];
   const save = state.getSave();
   if (state.canBuild(id)) {
-    openSelect(id);
+    openSelect(id, 'vault');
     toast(`${info.name}: you have ${formatMoney(save.money)}. Confirm BUILD to spend ${formatMoney(info.cost)}.`, 3000);
   } else {
-    openSelect(id);
+    openSelect(id, 'vault');
     toast(`${info.name} costs ${formatMoney(info.cost)}. You have ${formatMoney(save.money)}. Win at CHESS to earn cash.`, 3200);
   }
 }
@@ -288,6 +511,12 @@ $('btn-sound').addEventListener('click', () => {
   audio.sfx.click();
 });
 $('btn-sel-close').addEventListener('click', () => { audio.sfx.click(); closeSelect(); });
+els.tabs.addEventListener('click', (e) => {
+  const b = e.target.closest('.sel-tab');
+  if (!b) return;
+  audio.sfx.click();
+  setTab(b.dataset.tab);
+});
 
 $('btn-reset').addEventListener('click', () => {
   if (!resetArmed) {
@@ -302,6 +531,7 @@ $('btn-reset').addEventListener('click', () => {
   state.resetProgress();
   audio.setMuted(state.getSave().muted);
   hub.setBuilt(state.getSave().built);
+  activeTab = 'vault';
   closeSelect();
   syncAll();
   renderStartSave();
@@ -310,7 +540,13 @@ $('btn-reset').addEventListener('click', () => {
 
 // ---------------- Game overlay ----------------
 function openGame(id) {
-  if (!state.isOpen(id) || inGame) return;
+  if (!state.isOpen(id) || inGame) {
+    if (id === 'vipchampionship' && !state.isOpen(id) && !inGame) {
+      openSelect(null, 'vip');
+      toast(`VIP LOUNGE LOCKED — win ${VIP_WINS_REQUIRED} career wins to enter.`, 2600);
+    }
+    return;
+  }
   audio.unlock();
   inGame = true;
   currentGame = id;
@@ -325,6 +561,7 @@ function openGame(id) {
   const ctx = {
     audio,
     toast,
+    consequences,
     addMoney(amount, reason = '') {
       state.addMoney(amount, reason);
       syncWallet();
@@ -333,10 +570,11 @@ function openGame(id) {
     },
     record(game, win, amount = 0) {
       state.recordResult(game, win, amount);
+      state.checkAutoCosmetics();
       syncWallet();
       hub.refreshBoard(topWinners(5));
       syncAll();
-      if (win) toast(`+${formatMoney(amount)} EARNED`);
+      if (win && amount > 0) toast(`+${formatMoney(amount)} EARNED`);
     },
     exit() {
       exitGame();

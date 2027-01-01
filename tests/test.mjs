@@ -60,4 +60,89 @@ state.addMoney(400, 'test');
 assert.equal(state.buildRoom('sniper'), true);
 assert.equal(state.getSave().money, 200);
 assert.equal(state.formatMoney(1234), '$1,234');
+
+// Expansion: 14 new games are registered and open, each with a gambler.
+const consequences = await import('../src/consequences.js');
+const gamblers = await import('../src/gamblers.js');
+const { EXPANSION_ORDER, ALL_GAMES, GAME_INFO, VIP_WINS_REQUIRED, COSMETICS } = state;
+assert.equal(EXPANSION_ORDER.length, 14, '14 expansion games');
+for (const id of EXPANSION_ORDER) {
+  assert.ok(GAME_INFO[id], `GAME_INFO has ${id}`);
+  assert.equal(state.isOpen(id), true, `${id} is always open`);
+  assert.ok(gamblers.GAME_GAMBLER[id], `${id} has a gambler`);
+  assert.ok(gamblers.gamblerFor(id).name, `${id} gambler has a name`);
+}
+assert.equal(gamblers.GAMBLERS.length, 12, '12 gamblers');
+for (const id of ALL_GAMES) assert.ok(gamblers.GAME_GAMBLER[id], `gambler mapped for ${id}`);
+for (const c of COSMETICS) assert.ok(c.id && c.name && c.hint, 'cosmetic shape');
+
+// Expansion modules each export their mount function.
+const moduleFiles = {
+  deathdice: 'mountDeathDice', roulettewheel: 'mountRouletteWheel', doubleornothing: 'mountDoubleOrNothing',
+  fivecarddraw: 'mountFiveCardDraw', wheelofmisfortune: 'mountWheelOfMisfortune', armwrestling: 'mountArmWrestling',
+  liarsdice: 'mountLiarsDice', executionchess: 'mountExecutionChess', lastmanstanding: 'mountLastManStanding',
+  quickdraw: 'mountQuickDraw', gauntlet: 'mountGauntlet', glasswalk: 'mountGlassWalk',
+  countdown: 'mountCountdown', pit: 'mountPit', vip: 'mountVipChampionship',
+};
+for (const [file, fn] of Object.entries(moduleFiles)) {
+  const mod = await import(`../src/${file}.js`);
+  assert.equal(typeof mod[fn], 'function', `${file} exports ${fn}`);
+}
+
+// Consequence engine: injuries change effects, health drops and recovery works.
+state.resetProgress();
+assert.equal(consequences.injuryCount(), 0);
+const hand = consequences.applyInjury('hand', 1);
+assert.equal(hand.type, 'hand');
+assert.equal(consequences.injuryCount(), 1);
+assert.ok(consequences.effects().timeFactor < 1, 'hand injury slows timed inputs');
+consequences.applyInjury('arm', 1);
+assert.ok(consequences.effects().aimFactor > 1, 'arm injury reduces stability');
+consequences.applyInjury('leg', 1);
+assert.ok(consequences.effects().moveFactor < 1, 'leg injury slows movement');
+assert.ok(consequences.blurSeconds() >= 0, 'blur seconds number');
+consequences.applyInjury('head', 1);
+assert.ok(consequences.blurSeconds() > 0, 'head injury blurs vision');
+const hp = consequences.applyHealthLoss(30);
+assert.equal(hp.type, 'health');
+assert.equal(state.getSave().health, 70);
+assert.ok(consequences.summary().length >= 4, 'summary lists injuries');
+assert.equal(consequences.healInMedicalBay(), false, 'cannot heal without cash');
+state.addMoney(consequences.healCost(), 'test');
+assert.equal(consequences.healInMedicalBay(), true);
+assert.equal(consequences.injuryCount(), 0);
+assert.equal(state.getSave().health, 100);
+// Random consequence always changes condition; elimination hurts more.
+const rnd = consequences.applyRandomConsequence('deathdice', 2);
+assert.ok(rnd && rnd.label && rnd.health <= 100);
+assert.ok(consequences.injuryCount() > 0 || state.getSave().health < 100);
+state.healAll(0);
+const elim = consequences.applyElimination('pit');
+assert.equal(elim.type, 'elimination');
+assert.ok(elim.wiped === true || state.getSave().health <= 75);
+
+// Gambler memory persists across games.
+state.resetProgress();
+assert.equal(state.getMemory('silas'), null);
+gamblers.recordMeeting('silas', false, 'roulettewheel');
+assert.equal(state.getMemory('silas').losses, 1);
+gamblers.recordMeeting('silas', true, 'wheelofmisfortune');
+assert.equal(state.getMemory('silas').wins, 1);
+assert.equal(state.getMemory('silas').lastGame, 'wheelofmisfortune');
+const line = gamblers.memoryLine('silas', 'wheelofmisfortune');
+assert.ok(/silas/i.test(line) && line.length > 10, 'memory line uses the gambler');
+
+// VIP unlock threshold, championship room and cosmetics.
+state.resetProgress();
+assert.equal(state.isVipUnlocked(), false);
+assert.equal(state.isOpen('vipchampionship'), false);
+for (let i = 0; i < VIP_WINS_REQUIRED; i++) state.recordResult('chess', true, 150);
+assert.equal(state.totalWins(), VIP_WINS_REQUIRED);
+assert.equal(state.isVipUnlocked(), true, 'VIP unlocks after required wins');
+assert.equal(state.isOpen('vipchampionship'), true, 'VIP championship opens');
+state.checkAutoCosmetics();
+assert.equal(state.getSave().vip.cosmetics.includes('brass-knuckles'), true, '5-win cosmetic unlocks');
+assert.equal(state.unlockCosmetic('blood-tux'), true);
+assert.equal(state.equipCosmetic('blood-tux'), true);
+assert.equal(state.getSave().vip.equipped, 'blood-tux');
 console.log('ALL TESTS PASSED');

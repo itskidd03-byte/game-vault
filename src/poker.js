@@ -1,5 +1,6 @@
 // Texas Hold'em vs AI gamblers. Every losing hand faces the six-chamber revolver (fictional).
 import { sfx } from './audio.js';
+import { recordMeeting, memoryLine } from './gamblers.js';
 
 const SUITS = ['s', 'h', 'd', 'c'];
 const RANK_TEXT = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
@@ -759,6 +760,8 @@ export function mountPoker(stage, ctx) {
     if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
     closeRoulette();
     renderControls();
+    const gId = aiIndex === 0 ? 'vera' : 'milo';
+    recordMeeting(gId, won, 'poker');
     if (won) {
       ctx.record('poker', true, PAYOUT);
       sfx.win();
@@ -773,6 +776,7 @@ export function mountPoker(stage, ctx) {
         <div class="kicker">POKER &amp; ROULETTE</div>
         <h2>${won ? 'TABLE CLEARED' : 'ELIMINATED'}</h2>
         <p>${message}</p>
+        <p class="xmem-note">${memoryLine(aiIndex === 0 ? 'vera' : 'milo', 'poker')}</p>
         <div class="result-payout">${won ? `+$${PAYOUT} EARNED` : 'NO PAYOUT'}</div>
         <div class="mg-actions">
           <button class="btn-primary" id="pk-again" type="button">SIT DOWN AGAIN</button>
