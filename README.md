@@ -1,6 +1,6 @@
 # GAME VAULT: VICIOUS CONSEQUENCES
 
-A dark underground casino in 3D. You start with $50 in nine connected vault rooms. Every game is free to play. Before any table you can add an optional wager: win and take your stake back plus the same amount again, lose and the stake is gone. Then descend into the Underground Wing: 14 harder rooms, one shared consequence engine, a medical bay and a VIP lounge.
+A dark underground casino in 3D. You start with $50 in nine connected vault rooms. Every game room has its own themed 3D set, lighting and animated 3D model. Every game is free to play. Before any table you can add an optional wager: win and take your stake back plus the same amount again, lose and the stake is gone. Then descend into the Underground Wing: 14 harder rooms, one shared consequence engine, a medical bay and a VIP lounge.
 
 Fictional casino consequences only. No real weapons, no real harm. Every injury and elimination is a stylized video-game effect.
 
@@ -13,6 +13,7 @@ Open the live game: https://itskidd03-byte.github.io/game-vault/
 3. On the wager screen, pick **FREE PLAY** or stake an optional wager ($5, $10, $25, $50 or all your cash). A win returns the stake and adds the same amount again. A loss keeps the stake. Leaving early refunds an unsettled stake.
 4. Open **GAMES** for seven tabs: **THE VAULT**, **UNDERGROUND · 14 GAMES**, **MIND ROOM · 15**, **MONEY ROOM · 15**, **TOURNAMENTS + HOUSE**, **VIP LOUNGE** and **MEDICAL BAY**. The 3D hub is a walkable basement with nine connected vault rooms: Entrance Vault, Central Hall, North Vault, Mind Room, Money Room, Underground Wing, Sniper Range, Medical Bay and VIP Lounge. Walk through the open doorways and interact with the table in each room; every table opens its game or that room's game board.
 5. In **Execution Chess**, click your soldier and then a green square. When the move captures a piece, the view switches to first person: aim at the target and click or press **FIRE** to win the capture.
+6. Every room opens with its own 3D showcase: a themed room set, animated 3D model and room sign. Click or drag the model to spin it.
 
 ## Base rooms
 
@@ -112,6 +113,7 @@ Extras:
 - **Rare coin designs:** Obsidian (3 Money wins), Crimson (6), Royal Gold (10), Neon Mint (beat THE HOUSE).
 - **Achievements:** Mind Reader, Coin Keeper, All Rounder, Daily Devotee, Insane Win, Tournament Ace, House Breaker.
 - **AI gamblers:** Cipher (Mind Room), Mint (Money Room) and The Dealer (THE HOUSE) join the 12 existing gamblers; 15 in total.
+- **3D room showcases:** all 54 showcase rooms have a unique theme, palette, floor pattern, 3D set, sign and animated 3D model built from real geometry and textures. Execution Chess and the Sniper Range keep their full 3D game canvases.
 - **Persistent save:** Expansion 2 progress lives in the same `gamevault-save-v1` localStorage save.
 
 ## Consequence engine

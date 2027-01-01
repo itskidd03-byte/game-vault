@@ -3,6 +3,7 @@
 import * as state from './state.js';
 import { effects, applyRandomConsequence, applyElimination, consequenceHtml, blurSeconds } from './consequences.js';
 import { gamblerFor, gamblerBadgeHtml, memoryLine, recordMeeting } from './gamblers.js';
+import { attachRoomStage } from './roomstage.js';
 
 export { effects, consequenceHtml, state };
 
@@ -35,6 +36,7 @@ export function frame(stage, gameId, bodyHtml, opts = {}) {
       <div class="xoverlay hidden" id="x-overlay"></div>
     </div>
   `;
+  attachRoomStage(stage, gameId);
   const overlay = el(stage, 'x-overlay');
   const rootEl = stage.querySelector('.xgame');
   const blurSec = blurSeconds();

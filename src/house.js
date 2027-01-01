@@ -1,6 +1,7 @@
 // THE HOUSE — the mysterious 16th game. A random room, forced to INSANE, with a hidden jackpot.
 import { MIND_ORDER, MONEY_ORDER } from './exp2-data.js';
 import { state, pick, el } from './exp2-common.js';
+import { attachRoomStage } from './roomstage.js';
 
 const POOL = [...MIND_ORDER, ...MONEY_ORDER];
 
@@ -35,6 +36,7 @@ export function mountHouse(stage, ctx) {
           </div>
         </div>
       </div>`;
+    attachRoomStage(stage, 'house');
     const openBtn = el(stage, 'house-open');
     const leaveBtn = el(stage, 'house-leave');
     if (openBtn) openBtn.onclick = () => openDoors();

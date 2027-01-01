@@ -1,0 +1,83 @@
+/* 3D room showcase: every game room gets its own stage, sign, set and animated model. */
+.r3d-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(170px, 26vh, 240px);
+  flex: 0 0 auto;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #050404;
+  border: 1px solid color-mix(in srgb, var(--room-accent, #d9a54c) 55%, transparent);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.05), 0 0 26px color-mix(in srgb, var(--room-accent, #d9a54c) 18%, transparent);
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+.r3d-stage:active { cursor: grabbing; }
+.r3d-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.r3d-vignette {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(4, 3, 3, 0.32) 0%, transparent 16%, transparent 72%, rgba(4, 3, 3, 0.78) 100%);
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.55);
+}
+.r3d-info {
+  position: absolute; left: 14px; bottom: 10px; right: 14px; z-index: 2; pointer-events: none;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.r3d-room {
+  font-size: 11px; font-weight: 900; letter-spacing: 0.18em;
+  color: #fff3dd; text-shadow: 0 1px 6px #000, 0 0 14px color-mix(in srgb, var(--room-accent, #d9a54c) 65%, transparent);
+}
+.r3d-tag {
+  font-size: 8px; font-weight: 800; letter-spacing: 0.14em;
+  color: color-mix(in srgb, var(--room-accent, #d9a54c) 70%, #fff);
+  text-shadow: 0 1px 4px #000;
+  max-width: 82%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.r3d-hint {
+  position: absolute; top: 8px; right: 10px; z-index: 2; pointer-events: none;
+  font-size: 8px; font-weight: 800; letter-spacing: 0.14em; color: rgba(255, 243, 221, 0.62);
+  padding: 4px 8px; border-radius: 999px; background: rgba(6, 4, 4, 0.58);
+  border: 1px solid color-mix(in srgb, var(--room-accent, #d9a54c) 35%, transparent);
+}
+.r3d-corner {
+  position: absolute; z-index: 2; width: 18px; height: 18px; pointer-events: none;
+  border-color: color-mix(in srgb, var(--room-accent, #d9a54c) 75%, transparent);
+  border-style: solid; border-width: 0;
+}
+.r3d-corner.tl { top: 6px; left: 6px; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: 5px; }
+.r3d-corner.tr { top: 6px; right: 6px; border-top-width: 2px; border-right-width: 2px; border-top-right-radius: 5px; }
+.mg > .r3d-stage { max-width: 980px; margin: 0 auto; height: clamp(140px, 20vh, 190px); }
+.mg { flex-wrap: nowrap; }
+.mg.chess-wrap:has(> .r3d-stage) { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+.mg.chess-wrap:has(> .r3d-stage) > .r3d-stage { flex: 0 0 100%; }
+.house-intro > .r3d-stage { max-width: 660px; }
+.xroom-inner > .r3d-stage { max-width: 100%; }
+
+/* Theme the room panel around each game's own accent colour. */
+.xgame[data-room] {
+  --room-accent: #d9a54c;
+  --room-accent-soft: rgba(217, 165, 76, 0.22);
+}
+.xgame[data-room] .xroom-bg { transition: background 0.3s ease; }
+.xgame[data-room] .xhead .kicker { color: color-mix(in srgb, var(--room-accent) 72%, #fff); }
+.xgame[data-room] .xstatus { border-color: color-mix(in srgb, var(--room-accent) 50%, transparent); color: color-mix(in srgb, var(--room-accent) 72%, #fff); }
+.xgame[data-room] .xtitle { text-shadow: 0 0 22px color-mix(in srgb, var(--room-accent) 35%, transparent); }
+.xgame[data-room] .xbar { background: linear-gradient(90deg, color-mix(in srgb, var(--room-accent) 24%, #120b0b), rgba(14, 10, 10, 0.9)); border-color: color-mix(in srgb, var(--room-accent) 40%, transparent); }
+.xgame[data-room] .x2-panel,
+.xgame[data-room] .xcard {
+  border-color: color-mix(in srgb, var(--room-accent) 28%, rgba(255, 255, 255, 0.08));
+  background: linear-gradient(160deg, rgba(20, 15, 15, 0.88), rgba(8, 6, 7, 0.93));
+  backdrop-filter: blur(5px);
+}
+.xgame[data-room] .xroom-inner { padding-top: 12px; }
+.xgame[data-room] .xoverlay { background: rgba(4, 2, 2, 0.72); }
+.xgame[data-room] .pcard.selected, .xgame[data-room] .xbet.active { box-shadow: 0 0 0 2px color-mix(in srgb, var(--room-accent) 65%, #fff), 0 8px 20px rgba(0, 0, 0, 0.5); }
+
+@media (max-width: 640px) {
+  .r3d-stage { height: 150px; border-radius: 12px; }
+  .r3d-room { font-size: 9px; letter-spacing: 0.12em; }
+  .r3d-tag { font-size: 7px; max-width: 88%; }
+  .r3d-hint { display: none; }
+  .xgame[data-room] .xroom-inner { padding-top: 8px; }
+}

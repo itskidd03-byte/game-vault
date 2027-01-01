@@ -1,6 +1,8 @@
 import './style.css';
 import './expansion.css';
 import './exp2.css';
+import './roomstage.css';
+import { attachRoomStage, cleanupRoomStage } from './roomstage.js';
 import * as state from './state.js';
 import {
   GAME_INFO, ORDER, EXPANSION_ORDER, ALL_GAMES, COSMETICS, VIP_WINS_REQUIRED,
@@ -699,6 +701,7 @@ function launchGame(id, stake) {
   currentGame = id;
   entered = true;
   hub.leave();
+  cleanupRoomStage(els.stage);
   els.labels.classList.add('hidden');
   els.select.classList.add('hidden');
   els.overlay.classList.remove('hidden');
@@ -756,6 +759,7 @@ function launchGame(id, stake) {
   };
   try {
     currentCleanup = MODULES[id](els.stage, ctx);
+    if (['chess', 'poker', 'blackjack'].includes(id)) attachRoomStage(els.stage, id);
   } catch (err) {
     console.error('Game failed to start', err);
     els.stage.innerHTML = `<div class="mg"><div class="result-card lose"><h2>TABLE ERROR</h2><p>${String(err && err.message ? err.message : err)}</p><div class="mg-actions"><button class="btn-primary" id="err-back">BACK TO VAULT</button></div></div></div>`;
@@ -796,6 +800,7 @@ function exitGame() {
     state.addMoney(refund, 'Wager returned');
     toast(`WAGER RETURNED · ${formatMoney(refund)}`, 1800);
   }
+  cleanupRoomStage(els.stage);
   els.overlay.classList.add('hidden');
   els.stage.innerHTML = '';
   els.labels.classList.remove('hidden');
