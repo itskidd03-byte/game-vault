@@ -1,6 +1,7 @@
 // Sniper Duel: cover-based 3D shooting with destructible walls. Win: +$250.
 import * as THREE from 'three';
 import { sfx } from './audio.js';
+import { toAppDelta } from './orientation.js';
 
 const PAYOUT = 250;
 const AI_HP = 100;
@@ -845,7 +846,8 @@ export function mountSniper(stage, ctx) {
   }
   function onPointerMove(e) {
     if (document.pointerLockElement === canvas) {
-      applyLook(e.movementX || 0, e.movementY || 0);
+      const md = toAppDelta(e.movementX || 0, e.movementY || 0);
+      applyLook(md.dx, md.dy);
       return;
     }
     if (lookPointer && lookPointer.id === e.pointerId) {
@@ -854,7 +856,8 @@ export function mountSniper(stage, ctx) {
       lookPointer.x = e.clientX;
       lookPointer.y = e.clientY;
       lookMoved += Math.abs(dx) + Math.abs(dy);
-      applyLook(dx * 1.15, dy * 1.15);
+      const d = toAppDelta(dx, dy);
+      applyLook(d.dx * 1.15, d.dy * 1.15);
     }
   }
   function onPointerUp(e) {

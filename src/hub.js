@@ -7,6 +7,7 @@ import { sfx } from './audio.js';
 import * as world from './world.js';
 import * as living from './living.js';
 import { buildLivingCrowd } from './living-hub.js';
+import { canvasLocal, toAppDelta } from './orientation.js';
 import {
   buildPlayerCharacter, buildViewArms, buildRemnantsGroup, createHistoryWall,
   buildDealers, buildCleaner, applyCharacterState,
@@ -1720,9 +1721,9 @@ export function createHub({ canvas, audio, onStation, onVault, onWhisper }) {
 
   const raycaster = new THREE.Raycaster();
   function pickStation(clientX, clientY) {
-    const rect = canvas.getBoundingClientRect();
-    const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
-    const ny = -((clientY - rect.top) / rect.height) * 2 + 1;
+    const p = canvasLocal(canvas, clientX, clientY);
+    const nx = (p.x / Math.max(1, p.w)) * 2 - 1;
+    const ny = -(p.y / Math.max(1, p.h)) * 2 + 1;
     raycaster.setFromCamera(new THREE.Vector2(nx, ny), camera);
     const hits = raycaster.intersectObjects([chessGroup, stations.poker.group, stations.blackjack.group, stations.sniper.group, stations.expansion.group, stations.medical.group, stations.vip.group, stations.mind.group, stations.money.group, stations.events.group, stations.bar.group, stations.surveillance.group, stations.owner.group, stations.maintenance.group, vault, wallsGroup], true);
     for (const h of hits) {
@@ -1781,8 +1782,9 @@ export function createHub({ canvas, audio, onStation, onVault, onWhisper }) {
     dragLook.x = e.clientX;
     dragLook.y = e.clientY;
     moved += Math.abs(dx) + Math.abs(dy);
-    player.yaw -= dx * 0.0036;
-    if (!inspecting) player.pitch = THREE.MathUtils.clamp(player.pitch - dy * 0.003, -1.35, 1.15);
+    const d = toAppDelta(dx, dy);
+    player.yaw -= d.dx * 0.0036;
+    if (!inspecting) player.pitch = THREE.MathUtils.clamp(player.pitch - d.dy * 0.003, -1.35, 1.15);
   }
   function onPointerUp(e) {
     if (!dragLook || dragLook.id !== e.pointerId) return;
@@ -1809,6 +1811,8 @@ export function createHub({ canvas, audio, onStation, onVault, onWhisper }) {
     const cy = r.top + r.height / 2;
     let dx = e.clientX - cx;
     let dy = e.clientY - cy;
+    const d = toAppDelta(dx, dy);
+    dx = d.dx; dy = d.dy;
     const len = Math.hypot(dx, dy);
     const max = r.width * 0.36;
     if (len > max) { dx = (dx / len) * max; dy = (dy / len) * max; }

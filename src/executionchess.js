@@ -15,6 +15,7 @@ import {
   TILE_TOP, PIECE_NAMES, PIECE_VALUES, PIECE_GLYPHS, SIDE_NAMES,
   squareToWorld, clamp, easeOutCubic, easeInOutCubic,
 } from './fpschess/config.js';
+import { canvasLocal } from './orientation.js';
 
 const DIFFS = [
   { id: 'beginner', label: 'BEGINNER' },
@@ -334,9 +335,9 @@ export function mountExecutionChess(stage, ctx) {
     return null;
   }
   function pickAt(clientX, clientY) {
-    const rect = canvas.getBoundingClientRect();
-    const nx = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-    const ny = -((clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+    const p = canvasLocal(canvas, clientX, clientY);
+    const nx = (p.x / Math.max(1, p.w)) * 2 - 1;
+    const ny = -(p.y / Math.max(1, p.h)) * 2 + 1;
     raycaster.setFromCamera(new THREE.Vector2(nx, ny), world.camera);
     const objs = [...world.tiles.values(), ...world.pieces];
     const hits = raycaster.intersectObjects(objs, true);
@@ -1335,11 +1336,11 @@ export function mountExecutionChess(stage, ctx) {
   function onCanvasPointerDown(e) {
     if (viewMode !== 'fps' || !fps || fps.mode !== 'player') return;
     if (fps.phase !== 'active' || fps.hit || fps.resolving) return;
-    const rect = canvas.getBoundingClientRect();
-    const w = Math.max(1, rect.width);
-    const h = Math.max(1, rect.height);
-    const x = clamp(e.clientX - rect.left, 8, w - 8);
-    const y = clamp(e.clientY - rect.top, 8, h - 8);
+    const p = canvasLocal(canvas, e.clientX, e.clientY);
+    const w = Math.max(1, p.w);
+    const h = Math.max(1, p.h);
+    const x = clamp(p.x, 8, w - 8);
+    const y = clamp(p.y, 8, h - 8);
     if (e.pointerType === 'touch') {
       e.preventDefault();
       fps.aimX = x;
@@ -1359,15 +1360,15 @@ export function mountExecutionChess(stage, ctx) {
 
   function onCanvasPointerMove(e) {
     if (viewMode !== 'fps' || !fps) return;
-    const rect = canvas.getBoundingClientRect();
-    const w = Math.max(1, rect.width);
-    const h = Math.max(1, rect.height);
+    const p = canvasLocal(canvas, e.clientX, e.clientY);
+    const w = Math.max(1, p.w);
+    const h = Math.max(1, p.h);
     if (e.pointerType === 'touch') {
       const drag = fps.drag;
       if (!drag || drag.id !== e.pointerId) return;
       e.preventDefault();
-      const x = clamp(e.clientX - rect.left, 8, w - 8);
-      const y = clamp(e.clientY - rect.top, 8, h - 8);
+      const x = clamp(p.x, 8, w - 8);
+      const y = clamp(p.y, 8, h - 8);
       const dx = x - drag.startX;
       const dy = y - drag.startY;
       if (!drag.moved && Math.hypot(dx, dy) > 10) drag.moved = true;
@@ -1381,8 +1382,8 @@ export function mountExecutionChess(stage, ctx) {
       return;
     }
     if (fps.mode !== 'player') return;
-    fps.aimX = clamp(e.clientX - rect.left, 8, w - 8);
-    fps.aimY = clamp(e.clientY - rect.top, 8, h - 8);
+    fps.aimX = clamp(p.x, 8, w - 8);
+    fps.aimY = clamp(p.y, 8, h - 8);
     setReticle(fps.aimX, fps.aimY);
   }
 
@@ -1393,11 +1394,11 @@ export function mountExecutionChess(stage, ctx) {
     if (e.type === 'pointercancel') return;
     if (viewMode !== 'fps' || fps.mode !== 'player' || fps.phase !== 'active' || fps.hit || fps.resolving) return;
     if (drag.moved) return;
-    const rect = canvas.getBoundingClientRect();
-    const w = Math.max(1, rect.width);
-    const h = Math.max(1, rect.height);
-    const x = clamp(e.clientX - rect.left, 8, w - 8);
-    const y = clamp(e.clientY - rect.top, 8, h - 8);
+    const p = canvasLocal(canvas, e.clientX, e.clientY);
+    const w = Math.max(1, p.w);
+    const h = Math.max(1, p.h);
+    const x = clamp(p.x, 8, w - 8);
+    const y = clamp(p.y, 8, h - 8);
     fps.aimX = x;
     fps.aimY = y;
     setReticle(x, y);

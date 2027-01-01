@@ -32,6 +32,7 @@
               <button class="btn-outline" id="btn-vault" type="button">VAULT DOOR</button>
               <button class="btn-outline" id="btn-inspect" type="button">INSPECT</button>
               <button class="btn-outline" id="btn-sound" type="button">SOUND ON</button>
+              <button class="btn-outline" id="btn-settings" type="button">SETTINGS</button>
               <button class="btn-outline" id="btn-menu" type="button">MENU</button>
             </div>
           </div>
@@ -72,6 +73,7 @@
               <small>Start with poker only. Earn cash, buy games and vaults, then open the next vault.</small>
             </button>
           </div>
+          <button id="btn-start-settings" class="btn-outline" type="button">SETTINGS · UPDATE & SCREEN</button>
           <div class="start-save" id="start-save"></div>
         </div>
       </div>
@@ -109,6 +111,37 @@
               <div id="career" class="career-grid"></div>
               <button class="btn-danger small" id="btn-reset" type="button">RESET PROGRESS</button>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Settings: screen orientation and update to latest version -->
+      <div id="settings-screen" class="screen hidden">
+        <div class="settings-card">
+          <div class="select-head">
+            <div>
+              <div class="kicker">DISPLAY & APP OPTIONS</div>
+              <h2>SETTINGS</h2>
+            </div>
+            <button class="btn-outline" id="btn-settings-close" type="button">CLOSE</button>
+          </div>
+          <div class="settings-box">
+            <h3>SCREEN ORIENTATION</h3>
+            <p>Choose how the game fits your device. AUTO follows your phone rotation. PORTRAIT or LANDSCAPE turns the game to the selected layout when your phone is held the other way. All rooms and games stay playable.</p>
+            <div class="settings-opts" id="orientation-options">
+              <button type="button" class="set-opt" data-orientation="auto">AUTO</button>
+              <button type="button" class="set-opt" data-orientation="portrait">PORTRAIT</button>
+              <button type="button" class="set-opt" data-orientation="landscape">LANDSCAPE</button>
+            </div>
+            <small class="settings-status" id="orientation-status"></small>
+          </div>
+          <div class="settings-box">
+            <h3>LATEST VERSION</h3>
+            <p>Update clears old cached files and loads the newest live version. Your save stays in this browser.</p>
+            <div class="settings-actions">
+              <button type="button" class="btn-primary" id="btn-update">UPDATE TO LATEST VERSION</button>
+            </div>
+            <small class="settings-status" id="update-status"></small>
           </div>
         </div>
       </div>

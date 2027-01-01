@@ -9,6 +9,7 @@ import * as world from './world.js';
 import * as living from './living.js';
 import { createLivingUI } from './living-ui.js';
 import { preloadHumans } from './humans.js';
+import * as orientation from './orientation.js';
 import { armsHtml } from './fp-arms.js';
 import * as state from './state.js';
 import {
@@ -92,7 +93,16 @@ const els = {
   flash: $('flash'),
   inspect: $('btn-inspect'),
   gameArms: $('game-arms'),
+  settings: $('settings-screen'),
+  settingsStart: $('btn-start-settings'),
+  settingsHub: $('btn-settings'),
+  settingsClose: $('btn-settings-close'),
+  orientOpts: $('orientation-options'),
+  orientStatus: $('orientation-status'),
+  updateBtn: $('btn-update'),
+  updateStatus: $('update-status'),
 };
+const APP_VERSION = '1.8.0';
 
 let hub = null;
 let selectHighlight = null;
@@ -207,6 +217,9 @@ function syncAll() {
   renderCareer();
 }
 
+// Apply the saved screen orientation (auto, portrait or landscape) before the first frame.
+orientation.initOrientation();
+
 // Real human models load once before the hub or any table is built.
 await preloadHumans();
 
@@ -295,6 +308,101 @@ function returnToMenu() {
   renderStartSave();
 }
 els.menu?.addEventListener('click', () => returnToMenu());
+
+// ---------------- Settings: orientation and app update ----------------
+let updateChecking = false;
+
+function orientationLabel() {
+  const pref = orientation.getOrientationPref();
+  const phone = window.innerHeight >= window.innerWidth ? 'PORTRAIT' : 'LANDSCAPE';
+  if (pref === 'auto') return `PHONE: ${phone} · AUTO FOLLOWS PHONE ROTATION.`;
+  const rotated = orientation.isAppRotated();
+  return `PHONE: ${phone} · PLAYING IN ${pref.toUpperCase()}${rotated ? ' · SCREEN ROTATED TO FIT.' : ' · MATCHES PHONE.'}`;
+}
+
+function paintSettings() {
+  const pref = orientation.getOrientationPref();
+  els.orientOpts?.querySelectorAll('[data-orientation]').forEach((b) => {
+    const on = b.dataset.orientation === pref;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  if (els.orientStatus) els.orientStatus.textContent = orientationLabel();
+}
+
+async function checkForUpdate() {
+  if (!els.updateStatus || updateChecking) return;
+  const current = [...document.scripts].map((s) => s.getAttribute('src') || '').find((src) => src.includes('/assets/index-'));
+  if (!current) {
+    els.updateStatus.textContent = `VERSION ${APP_VERSION} · DEV PREVIEW. UPDATE RELOADS THE APP.`;
+    return;
+  }
+  updateChecking = true;
+  els.updateStatus.textContent = `VERSION ${APP_VERSION} · CHECKING FOR UPDATES…`;
+  try {
+    const res = await fetch(`./?update-check=${Date.now()}`, { cache: 'no-store' });
+    const html = await res.text();
+    const match = html.match(/assets\/index-[A-Za-z0-9_-]+\.js/);
+    const latest = match ? match[0].split('/').pop() : '';
+    const cur = current.split('/').pop().split('?')[0];
+    els.updateStatus.textContent = latest && latest !== cur
+      ? `VERSION ${APP_VERSION} · NEW VERSION FOUND. PRESS UPDATE TO LOAD IT.`
+      : `VERSION ${APP_VERSION} · YOU HAVE THE LATEST VERSION.`;
+  } catch {
+    els.updateStatus.textContent = `VERSION ${APP_VERSION} · CANNOT CHECK NOW. PRESS UPDATE TO RELOAD.`;
+  } finally {
+    updateChecking = false;
+  }
+}
+
+async function updateToLatest() {
+  if (!els.updateBtn) return;
+  els.updateBtn.disabled = true;
+  els.updateStatus.textContent = 'UPDATING… CLEARING OLD FILES AND LOADING THE LATEST VERSION.';
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+  } catch { /* ignore */ }
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+    }
+  } catch { /* ignore */ }
+  try { state.persist(); } catch { /* ignore */ }
+  const url = new URL(location.href);
+  url.searchParams.set('v', String(Date.now()));
+  setTimeout(() => location.replace(url.toString()), 300);
+}
+
+function openSettings() {
+  audio.sfx.click();
+  paintSettings();
+  els.settings.classList.remove('hidden');
+  if (els.updateStatus) els.updateStatus.textContent = `VERSION ${APP_VERSION} · PRESS UPDATE TO CHECK AND LOAD THE LATEST VERSION.`;
+  checkForUpdate();
+}
+
+function closeSettings() {
+  els.settings.classList.add('hidden');
+}
+
+els.settingsStart?.addEventListener('click', openSettings);
+els.settingsHub?.addEventListener('click', openSettings);
+els.settingsClose?.addEventListener('click', () => { audio.sfx.click(); closeSettings(); });
+els.settings?.addEventListener('click', (e) => { if (e.target === els.settings) closeSettings(); });
+els.orientOpts?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-orientation]');
+  if (!btn) return;
+  audio.sfx.click();
+  orientation.setOrientationPref(btn.dataset.orientation);
+  paintSettings();
+  toast(`SCREEN ORIENTATION: ${btn.dataset.orientation.toUpperCase()}`, 1900);
+});
+els.updateBtn?.addEventListener('click', () => { audio.sfx.click(); updateToLatest(); });
+window.addEventListener('resize', () => { if (!els.settings?.classList.contains('hidden')) paintSettings(); });
 
 // ---------------- Select / build panel ----------------
 function paintTabs() {

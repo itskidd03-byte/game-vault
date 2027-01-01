@@ -5,6 +5,7 @@ import { themeFor } from './roomthemes.js';
 import { createKit } from './roomprops.js';
 import { buildRoomModel } from './roommodels.js';
 import { buildRoomOpponent, updateRoomOpponent, buildViewArms } from './hubworld.js';
+import { canvasLocal } from './orientation.js';
 
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 const rgba = (n, a) => `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
@@ -285,10 +286,10 @@ export function attachRoomStage(stage, gameId) {
 
   const onDown = () => { spinVel = 3.2; };
   const onMove = (e) => {
-    const r = canvas.getBoundingClientRect();
-    if (!r.width || !r.height) return;
-    px = ((e.clientX - r.left) / r.width) * 2 - 1;
-    py = -(((e.clientY - r.top) / r.height) * 2 - 1);
+    const p = canvasLocal(canvas, e.clientX, e.clientY);
+    if (!p.w || !p.h) return;
+    px = (p.x / p.w) * 2 - 1;
+    py = -((p.y / p.h) * 2 - 1);
   };
   const onLeave = () => { px = 0; py = 0; };
   canvas.addEventListener('pointerdown', onDown);
