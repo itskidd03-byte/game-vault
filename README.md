@@ -35,7 +35,7 @@ Open the live game: https://itskidd03-byte.github.io/game-vault/
 | Wheel of Misfortune | Spin the iron wheel for cash, handicaps, injuries or elimination. | up to +$100 |
 | Armageddon Arm Wrestling | Tap GRIP inside the green zone, manage stamina, push Bruno's arm to the table. | +$120 |
 | Liar's Dice | Five hidden dice. Raise the bid or call the gambler a liar. | +$140 |
-| Execution Chess | Full chess vs Rook. Every capture explodes on the board. | +$250 |
+| Execution Chess | First-person shooter chess vs Rook. Every capture is a firefight: aim, shoot and take the square. | +$250 |
 | Last Man Standing | Eight gamblers, three moves per duel, one survivor. | +$300 |
 | Quick Draw | Arcade pistols. Draw when the signal turns red. Early draw loses. | +$100 |
 | The Gauntlet | Six hazards, timed choices, three lives, AI racer on the track. | +$180 |

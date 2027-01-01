@@ -63,7 +63,7 @@ export const GAME_INFO = {
   },
   executionchess: {
     id: 'executionchess', name: 'EXECUTION CHESS', title: 'EXECUTION CHESS — BLOOD ON THE BOARD', cost: 0, payout: 250,
-    desc: 'Full chess against the Executioner. Every capture explodes on the board. Checkmate ends the story.',
+    desc: 'First-person shooter chess against the Executioner. Every capture becomes a firefight: aim, shoot and take the square. Checkmate ends the story.',
     earn: 'Win match: +$250',
   },
   lastmanstanding: {
