@@ -12,6 +12,7 @@ Open the live game: https://itskidd03-byte.github.io/game-vault/
 2. Walk to any table or click a floating label. Every table is open and free to play.
 3. On the wager screen, pick **FREE PLAY** or stake an optional wager ($5, $10, $25, $50 or all your cash). A win returns the stake and adds the same amount again. A loss keeps the stake. Leaving early refunds an unsettled stake.
 4. Open **GAMES** for seven tabs: **THE VAULT**, **UNDERGROUND · 14 GAMES**, **MIND ROOM · 15**, **MONEY ROOM · 15**, **TOURNAMENTS + HOUSE**, **VIP LOUNGE** and **MEDICAL BAY**. The 3D hub is a walkable basement with nine connected vault rooms: Entrance Vault, Central Hall, North Vault, Mind Room, Money Room, Underground Wing, Sniper Range, Medical Bay and VIP Lounge. Walk through the open doorways and interact with the table in each room; every table opens its game or that room's game board.
+5. In **Execution Chess**, click your soldier and then a green square. When the move captures a piece, the view switches to first person: aim at the target and click or press **FIRE** to win the capture.
 
 ## Base rooms
 
