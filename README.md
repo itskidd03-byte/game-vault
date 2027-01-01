@@ -11,7 +11,7 @@ Open the live game: https://itskidd03-byte.github.io/game-vault/
 1. Click **ENTER THE VAULT**.
 2. Click the **CHESS TABLE** to play chess against the House AI. Win: +$150. Draw: +$20.
 3. Click a locked station (POKER ROOM, BLACKJACK DEN, SNIPER RANGE) or a **BUILD** button in the GAMES panel to build it with your cash.
-4. Open **GAMES** for seven tabs: **THE VAULT**, **UNDERGROUND · 14 GAMES**, **MIND ROOM · 15**, **MONEY ROOM · 15**, **TOURNAMENTS + HOUSE**, **VIP LOUNGE** and **MEDICAL BAY**. In the 3D hub, the Underground Wing door, the Medical Bay, the VIP rope, the Mind Room table, the Money Room table and the Tournament Board are always open.
+4. Open **GAMES** for seven tabs: **THE VAULT**, **UNDERGROUND · 14 GAMES**, **MIND ROOM · 15**, **MONEY ROOM · 15**, **TOURNAMENTS + HOUSE**, **VIP LOUNGE** and **MEDICAL BAY**. The 3D hub is a walkable basement with nine connected vault rooms: Entrance Vault, Central Hall, North Vault, Mind Room, Money Room, Underground Wing, Sniper Range, Medical Bay and VIP Lounge. Walk through the open doorways and interact with the table in each room; every table opens its game or that room's game board.
 
 ## Base rooms
 
@@ -139,7 +139,7 @@ Progress, cash, built rooms, injuries, health, stats, gambler memory and VIP unl
 
 ## Controls
 
-- **Vault hub:** WASD or arrow keys to move, drag to look, click a station or floating label to play, E near a station to interact. The top bar has GAMES, VAULT DOOR and SOUND.
+- **Basement hub:** walk the nine connected vault rooms through open doorways. Use WASD, arrow keys or the touch joystick to walk, drag to look, click a table or floating label to play or build, or press E near a station to interact. The top bar has GAMES, VAULT DOOR and SOUND. Leaving a game returns you to the same table.
 - **Base games:** chess, poker, blackjack and sniper controls are unchanged.
 - **Expansion rooms:** all mouse/tap controls are on the room panel. Every room has BEGIN, play, result and PLAY AGAIN / BACK TO VAULT buttons.
 - **Mobile:** the layout stacks for small screens, the hub has a touch joystick, and all expansion rooms use large tap targets.

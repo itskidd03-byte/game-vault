@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { GAME_INFO, formatMoney, getSave } from './state.js';
 import { sfx } from './audio.js';
 
-const WALL_X = 12;
-const WALL_Z = 11.6;
+const WALL_X = 20;
+const WALL_Z = 15;
 const HEIGHT = 6.4;
+const PLAYER_R = 0.55;
 
 function canvasTex(w, h, draw) {
   const c = document.createElement('canvas');
@@ -285,7 +286,7 @@ function buildChessSet(group) {
 
 export function createHub({ canvas, audio, onStation, onVault }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.4));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -294,11 +295,11 @@ export function createHub({ canvas, audio, onStation, onVault }) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x050303);
-  scene.fog = new THREE.FogExp2(0x070404, 0.038);
+  scene.fog = new THREE.FogExp2(0x070404, 0.026);
 
-  const camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.08, 60);
+  const camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.08, 80);
   camera.rotation.order = 'YXZ';
-  const player = { x: 0, y: 1.66, z: 8.6, yaw: 0, pitch: -0.07, bob: 0, stepPhase: 0 };
+  const player = { x: 0, y: 1.66, z: 13.2, yaw: 0, pitch: -0.05, bob: 0, stepPhase: 0 };
   camera.position.set(player.x, player.y, player.z);
 
   // ---------------- Materials ----------------
@@ -318,7 +319,18 @@ export function createHub({ canvas, audio, onStation, onVault }) {
   const woodDark = std(0x2b180d, { roughness: 0.78 });
   const felt = std(0x1c5a40, { roughness: 0.95 });
 
-  // ---------------- Room shell ----------------
+  // ---------------- Basement shell: nine connected vault rooms ----------------
+  const ARCH_HALF = 2.6;
+  const SIDE_HALF = 1.6;
+  const NORTH_DOOR = [-11.2, -8.4];
+  const SOUTH_DOOR = [7.8, 11.0];
+  const wallRects = [];
+  const wallsGroup = new THREE.Group();
+  scene.add(wallsGroup);
+
+  floorTex.repeat.set(11, 8);
+  ceilTex.repeat.set(9, 7);
+
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(WALL_X * 2, WALL_Z * 2),
     new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.88, metalness: 0.05, color: 0x9d9790 }),
@@ -335,47 +347,141 @@ export function createHub({ canvas, audio, onStation, onVault }) {
   ceil.position.y = HEIGHT;
   scene.add(ceil);
 
-  const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9, color: 0xa39b92 });
-  const wallN = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2, HEIGHT), wallMat);
-  wallN.position.set(0, HEIGHT / 2, -WALL_Z);
-  scene.add(wallN);
-  for (const [rot, x, z] of [[Math.PI, 0, WALL_Z], [Math.PI / 2, -WALL_X, 0], [-Math.PI / 2, WALL_X, 0]]) {
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(WALL_Z * 2, HEIGHT), wallMat);
-    w.position.set(x, HEIGHT / 2, z);
-    w.rotation.y = rot;
-    scene.add(w);
+  const wallMatFor = (len, tint = 0x8d857c) => {
+    const map = wallTex.clone();
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(Math.max(1, Math.round(len / 5)), 1.3);
+    map.needsUpdate = true;
+    return new THREE.MeshStandardMaterial({ map, roughness: 0.92, color: tint });
+  };
+  const wallXMesh = (x, z1, z2, tint) => {
+    const m = box(wallsGroup, 0.44, HEIGHT, z2 - z1, wallMatFor(z2 - z1, tint), x, HEIGHT / 2, (z1 + z2) / 2);
+    m.userData.blocksPick = true;
+    return m;
+  };
+  const wallZMesh = (z, x1, x2, tint) => {
+    const m = box(wallsGroup, x2 - x1, HEIGHT, 0.44, wallMatFor(x2 - x1, tint), (x1 + x2) / 2, HEIGHT / 2, z);
+    m.userData.blocksPick = true;
+    return m;
+  };
+
+  // Outer walls around the whole basement
+  wallZMesh(-WALL_Z - 0.22, -WALL_X - 0.44, WALL_X + 0.44, 0x9a9288);
+  wallZMesh(WALL_Z + 0.22, -WALL_X - 0.44, WALL_X + 0.44, 0x9a9288);
+  wallXMesh(-WALL_X - 0.22, -WALL_Z - 0.44, WALL_Z + 0.44, 0x9a9288);
+  wallXMesh(WALL_X + 0.22, -WALL_Z - 0.44, WALL_Z + 0.44, 0x9a9288);
+
+  // Interior walls with open doorways between the vaults
+  const sideSegs = [
+    [-WALL_Z, NORTH_DOOR[0]],
+    [NORTH_DOOR[1], -SIDE_HALF],
+    [SIDE_HALF, SOUTH_DOOR[0]],
+    [SOUTH_DOOR[1], WALL_Z],
+  ];
+  for (const x of [-7, 7]) {
+    for (const [z1, z2] of sideSegs) {
+      wallXMesh(x, z1, z2);
+      wallRects.push({ x1: x - 0.25, x2: x + 0.25, z1, z2 });
+    }
   }
-  // Baseboards and pillars
-  for (const [w, d, x, z] of [[WALL_X * 2, 0.24, 0, -WALL_Z + 0.14], [WALL_X * 2, 0.24, 0, WALL_Z - 0.14], [0.24, WALL_Z * 2, -WALL_X + 0.14, 0], [0.24, WALL_Z * 2, WALL_X - 0.14, 0]]) {
-    box(scene, w, 0.5, d, steelDark, x, 0.25, z);
-  }
-  for (const x of [-11.5, -5.75, 5.75, 11.5]) {
-    for (const z of [-11.1, 11.1]) box(scene, 0.55, HEIGHT, 0.55, std(0x383431, { roughness: 0.85 }), x, HEIGHT / 2, z);
-  }
-  for (const z of [-5.8, 0, 5.8]) {
-    for (const x of [-11.55, 11.55]) box(scene, 0.5, HEIGHT, 0.5, std(0x36322f, { roughness: 0.85 }), x, HEIGHT / 2, z);
-  }
-  // Ceiling beams and pipes
-  for (const z of [-7.5, -3.5, 0.5, 4.5, 8.5]) box(scene, WALL_X * 2, 0.36, 0.42, steelDark, 0, HEIGHT - 0.24, z);
-  for (const z of [-8.2, 2.6, 6.6]) {
-    for (const x of [-7.5, -7.2, 7.3]) {
-      cyl(scene, 0.12, 0.12, WALL_X * 2, std(0x2e3338, { roughness: 0.45, metalness: 0.7 }), 0, HEIGHT - 0.6, z + (x > 0 ? 0.5 : 0), 8, 0, 0, Math.PI / 2);
+  for (const z of [-5, 5]) {
+    for (const [x1, x2] of [[-WALL_X, -ARCH_HALF], [ARCH_HALF, WALL_X]]) {
+      wallZMesh(z, x1, x2);
+      wallRects.push({ x1, x2, z1: z - 0.25, z2: z + 0.25 });
     }
   }
 
-  // Floor hazard line around the central chess pit
+  // Baseboards
+  for (const [w, d, x, z] of [[WALL_X * 2, 0.22, 0, -WALL_Z + 0.12], [WALL_X * 2, 0.22, 0, WALL_Z - 0.12], [0.22, WALL_Z * 2, -WALL_X + 0.12, 0], [0.22, WALL_Z * 2, WALL_X - 0.12, 0]]) {
+    box(scene, w, 0.5, d, steelDark, x, 0.25, z);
+  }
+
+  // Ceiling beams and pipes across the basement
+  for (const z of [-13, -9.2, -5.5, -1.8, 1.8, 5.5, 9.2, 13]) box(scene, WALL_X * 2, 0.36, 0.42, steelDark, 0, HEIGHT - 0.24, z);
+  const pipeMat = std(0x2e3338, { roughness: 0.45, metalness: 0.7 });
+  for (const z of [-13.6, -10.4, -6.2, -2.6, 2.2, 6.2, 10.4, 13.4]) {
+    cyl(scene, 0.11, 0.11, WALL_X * 2, pipeMat, 0, HEIGHT - 0.6, z, 8, 0, 0, Math.PI / 2);
+  }
+  for (const x of [-18.8, -6.4, 6.4, 18.8]) {
+    cyl(scene, 0.1, 0.1, WALL_Z * 2, pipeMat, x, HEIGHT - 0.86, 0, 8, Math.PI / 2, 0, 0);
+  }
+
+  // Door frames with colored trim identify each vault entrance
+  const trimGold = std(0xc58f3a, { roughness: 0.34, metalness: 0.82 });
+  const glowMat = (color) => std(color, { emissive: color, emissiveIntensity: 1.8, roughness: 0.4 });
+  function addDoorFrame(axis, at, from, to, color) {
+    const neon = glowMat(color);
+    const topY = 4.2;
+    if (axis === 'x') {
+      box(scene, 0.72, 0.5, (to - from) + 0.95, trimGold, at, topY, (from + to) / 2);
+      for (const z of [from - 0.24, to + 0.24]) box(scene, 0.72, topY, 0.46, steelDark, at, topY / 2, z);
+      box(scene, 0.12, 0.16, (to - from) - 0.35, neon, at, topY - 0.38, (from + to) / 2);
+    } else {
+      box(scene, (to - from) + 0.95, 0.5, 0.72, trimGold, (from + to) / 2, topY, at);
+      for (const x of [from - 0.24, to + 0.24]) box(scene, 0.46, topY, 0.72, steelDark, x, topY / 2, at);
+      box(scene, (to - from) - 0.35, 0.16, 0.12, neon, (from + to) / 2, topY - 0.38, at);
+    }
+  }
+  addDoorFrame('z', 5, -ARCH_HALF, ARCH_HALF, 0xffb24a);
+  addDoorFrame('z', -5, -ARCH_HALF, ARCH_HALF, 0xff9a52);
+  addDoorFrame('x', -7, -SIDE_HALF, SIDE_HALF, 0x8a6cff);
+  addDoorFrame('x', 7, -SIDE_HALF, SIDE_HALF, 0xffc24a);
+  addDoorFrame('x', -7, NORTH_DOOR[0], NORTH_DOOR[1], 0xff5a4a);
+  addDoorFrame('x', 7, NORTH_DOOR[0], NORTH_DOOR[1], 0xff7a3a);
+  addDoorFrame('x', -7, SOUTH_DOOR[0], SOUTH_DOOR[1], 0x4fe08d);
+  addDoorFrame('x', 7, SOUTH_DOOR[0], SOUTH_DOOR[1], 0xff5cc8);
+
+  function addSign(text, sub, color, x, y, z, ry = 0, w = 3.8, h = 1.05) {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ map: ceilingSignTex(text, sub, color), transparent: true, side: THREE.DoubleSide }),
+    );
+    m.position.set(x, y, z);
+    m.rotation.y = ry;
+    scene.add(m);
+    return m;
+  }
+  addSign('GAME VAULT', 'THE BASEMENT · PICK A VAULT', '#ffd69a', 0, 5.12, 5.38, 0, 4.4, 1.0);
+  addSign('THE ENTRANCE VAULT', 'WALK NORTH · FIND YOUR TABLE', '#f0cf8e', 0, 4.35, 14.8, Math.PI, 4.8, 1.05);
+  addSign('THE NORTH VAULT', 'TOURNAMENTS · THE HOUSE', '#ff9ab8', 0, 5.12, -5.38, Math.PI, 4.4, 1.0);
+  addSign('THE NORTH VAULT', 'OPEN', '#ff9ab8', 0, 5.15, -4.6, 0, 3.2, 0.78);
+  addSign('THE MIND ROOM', '15 PUZZLES · PURE THOUGHT', '#c4b5ff', -19.82, 3.65, 0, Math.PI / 2, 4.6, 1.35);
+  addSign('THE MONEY ROOM', '15 COIN GAMES · CASH RULES', '#ffd27a', 19.82, 3.65, 0, -Math.PI / 2, 4.6, 1.35);
+  addSign('UNDERGROUND WING', '14 GAMES · DEEPER DARK', '#ff7a6a', -19.82, 5.15, -10, Math.PI / 2, 3.7, 0.9);
+  addSign('MEDICAL BAY', 'PATCH UP · PAY UP', '#7de8b0', -19.82, 3.95, 9, Math.PI / 2, 3.8, 1.0);
+  addSign('SNIPER RANGE', 'ONE SHOT · ONE PRICE', '#ff9a6a', 19.82, 3.95, -10, -Math.PI / 2, 3.8, 1.0);
+  addSign('VIP LOUNGE', 'LEGENDARY TABLES', '#ffb6d9', 19.82, 3.95, 9, -Math.PI / 2, 3.8, 1.0);
+
+  // Colored floor slabs give each vault its own zone
+  const addSlab = (w, d, x, z, color, opacity = 0.5) => {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color, roughness: 0.92, transparent: true, opacity }));
+    p.rotation.x = -Math.PI / 2;
+    p.position.set(x, 0.011, z);
+    p.receiveShadow = true;
+    scene.add(p);
+  };
+  addSlab(9.5, 6.5, -13.2, 0, 0x1c1638, 0.55);
+  addSlab(9.5, 6.5, 13.2, 0, 0x2c2112, 0.55);
+  addSlab(8.5, 7.5, 0, 9.7, 0x2a1c14, 0.45);
+  addSlab(9.5, 6.5, 0, -8.9, 0x2a1216, 0.5);
+  addSlab(8, 5.5, -14, -10, 0x281414, 0.5);
+  addSlab(8, 5.5, 14, -10, 0x241a16, 0.5);
+  addSlab(7, 5.5, -14, 9.5, 0x14241f, 0.5);
+  addSlab(7, 5.5, 14, 9.5, 0x2a1522, 0.5);
+
+  // Floor hazard line around the central chess table
   const hazard = hazardTex();
   const ringMat = new THREE.MeshStandardMaterial({ map: hazard, roughness: 0.8, transparent: true, opacity: 0.8 });
-  for (const [w, d, x, z] of [[4.4, 0.22, 0, 2.1], [4.4, 0.22, 0, -1.3], [0.22, 3.4, 2.2, 0.4], [0.22, 3.4, -2.2, 0.4]]) {
+  for (const [w, d, x, z] of [[4.4, 0.22, 0, 1.95], [4.4, 0.22, 0, -1.55], [0.22, 3.7, 2.2, 0.2], [0.22, 3.7, -2.2, 0.2]]) {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), ringMat);
     p.rotation.x = -Math.PI / 2;
-    p.position.set(x, 0.012, z);
+    p.position.set(x, 0.014, z);
     scene.add(p);
   }
 
   // ---------------- Lighting ----------------
-  scene.add(new THREE.AmbientLight(0x4a3f42, 2.6));
-  const fill = new THREE.HemisphereLight(0x6a5858, 0x1c120e, 1.4);
+  scene.add(new THREE.AmbientLight(0x585052, 3.0));
+  const fill = new THREE.HemisphereLight(0x6a5858, 0x1c120e, 1.6);
   scene.add(fill);
 
   const mkPoint = (color, intensity, dist, x, y, z) => {
@@ -385,19 +491,25 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     return l;
   };
 
-  // Hanging cage lamps over stations
+  // Hanging cage lamps in every vault
   const lampPositions = [
-    { x: 0, z: 0.5, color: 0xffcf9a, intensity: 380 },
-    { x: -6.0, z: -2.5, color: 0xffb066, intensity: 240, id: 'poker' },
-    { x: 6.0, z: -2.5, color: 0xffb066, intensity: 240, id: 'blackjack' },
-    { x: 7.2, z: 5.6, color: 0xff6b4a, intensity: 170, id: 'sniper' },
-    { x: -7.0, z: 6.2, color: 0xffcf99, intensity: 150 },
-    { x: 0, z: 8.5, color: 0xffb27a, intensity: 110 },
-    { x: -6.4, z: 4.4, color: 0x8a7cff, intensity: 165, id: 'mind' },
-    { x: 4.8, z: 9.0, color: 0xffd27a, intensity: 175, id: 'money' },
-    { x: 9.8, z: 1.4, color: 0xff5cc8, intensity: 160, id: 'events' },
+    { x: 0, z: 0.2, color: 0xffcf9a, intensity: 290 },
+    { x: -4.8, z: -2.8, color: 0xffb066, intensity: 220, id: 'poker' },
+    { x: 4.8, z: -2.8, color: 0xffb066, intensity: 220, id: 'blackjack' },
+    { x: 14.0, z: -10.0, color: 0xff8a5a, intensity: 185 },
+    { x: 0, z: 10.8, color: 0xffb27a, intensity: 210 },
+    { x: 0, z: -8.8, color: 0xff5cc8, intensity: 175, id: 'events' },
+    { x: -13.2, z: 0, color: 0x9a8cff, intensity: 210, id: 'mind' },
+    { x: 13.2, z: 0, color: 0xffd27a, intensity: 215, id: 'money' },
+    { x: -18.2, z: -10, color: 0xff4a3a, intensity: 150 },
+    { x: 14.5, z: 9.0, color: 0xffb0a0, intensity: 170 },
+    { x: -14.5, z: 9.0, color: 0x9fe8c8, intensity: 170 },
+    { x: -13.2, z: 4.0, color: 0x6a5cff, intensity: 90 },
+    { x: 13.2, z: 4.0, color: 0xffb24a, intensity: 90 },
+    { x: 0, z: -12.5, color: 0xff7a5a, intensity: 120 },
   ];
   const lamps = {};
+  const lampList = [];
   for (const lp of lampPositions) {
     const g = new THREE.Group();
     g.position.set(lp.x, 0, lp.z);
@@ -409,20 +521,43 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial({ color: lp.color }));
     bulb.position.y = HEIGHT - 2.0;
     g.add(bulb);
-    const light = new THREE.PointLight(lp.color, lp.intensity, 13, 1.8);
-    light.position.y = HEIGHT - 2.15;
-    g.add(light);
-    const entry = { group: g, light, bulb, base: lp.intensity };
-    lamps[lp.id || `l${lamps ? Object.keys(lamps).length : 0}`] = entry;
+    const entry = { group: g, bulb, base: lp.intensity, color: lp.color, x: lp.x, z: lp.z, id: lp.id || null };
+    lamps[lp.id || `l${lampList.length}`] = entry;
+    lampList.push(entry);
   }
-
-  // Extra fill lights so the concrete room reads clearly without washing out
-  mkPoint(0x9fb4d8, 90, 26, 0, 5.2, -8.5);
-  mkPoint(0xff9a66, 70, 22, 0, 4.6, 7.5);
+  // Light pool: only the nearest lamps cast real light, so the shader stays fast.
+  const POOL_SIZE = 6;
+  const lightPool = [];
+  for (let i = 0; i < POOL_SIZE; i++) {
+    const pl = new THREE.PointLight(0xffffff, 0, 15, 1.8);
+    scene.add(pl);
+    lightPool.push(pl);
+  }
+  function updateLampPool(t = 0) {
+    const ranked = lampList
+      .filter((l) => l.group.visible)
+      .map((l) => ({ l, d: (l.x - player.x) ** 2 + (l.z - player.z) ** 2 }))
+      .sort((a, b) => a.d - b.d)
+      .slice(0, POOL_SIZE);
+    for (let i = 0; i < POOL_SIZE; i++) {
+      const pl = lightPool[i];
+      const item = ranked[i];
+      if (!item) {
+        pl.visible = false;
+        continue;
+      }
+      const l = item.l;
+      pl.visible = true;
+      pl.color.setHex(l.color);
+      pl.position.set(l.x, HEIGHT - 2.15, l.z);
+      const flick = 0.93 + Math.sin(t * 7 + l.base) * 0.05;
+      pl.intensity = l.base * flick;
+    }
+  }
 
   // Red rotating warning beacon near the vault door
   const beacon = new THREE.Group();
-  beacon.position.set(0, HEIGHT - 0.7, -7.6);
+  beacon.position.set(0, HEIGHT - 0.7, -11.8);
   scene.add(beacon);
   const beaconLight = new THREE.PointLight(0xff1e1e, 140, 22, 1.7);
   beacon.add(beaconLight);
@@ -521,6 +656,7 @@ export function createHub({ canvas, audio, onStation, onVault }) {
   // ---------------- Stations ----------------
   const stations = {};
   const blockers = [];
+  const staticBlockers = [];
   const stationRoots = [];
 
   function registerStation(id, group, pos, labelY, radius = 1.75) {
@@ -564,7 +700,7 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     // Small stack of chips as stakes
     for (let i = 0; i < 4; i++) cyl(chessGroup, 0.06, 0.06, 0.025, i % 2 ? std(0xb3262c) : std(0x1c1c1e), 0.95, 0.885 + i * 0.028, 0.6, 12);
   }
-  registerStation('chess', chessGroup, [0, 0.5], 2.45, 1.7);
+  registerStation('chess', chessGroup, [0, 0.2], 2.45, 1.7);
 
   // Locked pad for building rooms
   function buildLockedPad(id) {
@@ -711,7 +847,7 @@ export function createHub({ canvas, audio, onStation, onVault }) {
   scene.add(stationLayer);
   const lockedGroups = {};
   for (const id of ['poker', 'blackjack', 'sniper']) {
-    const pos = { poker: [-6.0, -2.5], blackjack: [6.0, -2.5], sniper: [7.2, 5.6] }[id];
+    const pos = { poker: [-4.8, -2.8], blackjack: [4.8, -2.8], sniper: [14.0, -10.0] }[id];
     const pad = buildLockedPad(id);
     const g = new THREE.Group();
     g.add(pad);
@@ -724,8 +860,8 @@ export function createHub({ canvas, audio, onStation, onVault }) {
 
   // ---------------- Cashier counter ----------------
   const cashier = new THREE.Group();
-  cashier.position.set(-7.2, 0, 7.6);
-  cashier.rotation.y = 0.5;
+  cashier.position.set(4.3, 0, 10.8);
+  cashier.rotation.y = -0.55;
   scene.add(cashier);
   {
     box(cashier, 3.4, 1.12, 0.72, wood, 0, 0.56, 0);
@@ -735,25 +871,23 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     box(cashier, 3.4, 0.18, 0.62, steelDark, 0, 3.1, -0.42);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.6), new THREE.MeshBasicMaterial({ map: ceilingSignTex('CASHIER', 'CASH OUT · NO REFUNDS', '#f0cf8e'), transparent: true }));
     sign.position.set(0, 3.62, -0.4);
-    sign.rotation.y = Math.PI;
+    sign.rotation.y = 0;
     cashier.add(sign);
     const npc = makeNpc({ coat: 0x3d3230, skin: 0xc4916d, hat: 'visor', accent: 0xc58f3a });
     npc.group.position.set(0, 0, -0.75);
-    npc.group.rotation.y = Math.PI;
+    npc.group.rotation.y = 0;
     cashier.add(npc.group);
   }
 
   // ---------------- Spectator benches ----------------
   const benchSpots = [];
   for (const side of [-1, 1]) {
-    for (let r = 0; r < 2; r++) {
-      const bx = side * (9.4 + r * 1.25);
-      for (const z of [-5.6, -2.8, 0, 2.8]) {
-        box(scene, 0.32, 0.1, 1.9, woodDark, bx, 0.46, z);
-        box(scene, 0.08, 0.5, 1.9, woodDark, bx + side * 0.18, 0.75, z);
-        for (const zz of [-0.75, 0.75]) box(scene, 0.3, 0.44, 0.08, steelDark, bx, 0.22, z + zz);
-        benchSpots.push({ x: bx, z, side });
-      }
+    const bx = side * (WALL_X - 0.48);
+    for (const z of [-3.4, -0.6, 2.2]) {
+      box(scene, 0.32, 0.1, 1.9, woodDark, bx, 0.46, z);
+      box(scene, 0.08, 0.5, 1.9, woodDark, bx + side * 0.18, 0.75, z);
+      for (const zz of [-0.75, 0.75]) box(scene, 0.3, 0.44, 0.08, steelDark, bx, 0.22, z + zz);
+      benchSpots.push({ x: bx, z, side });
     }
   }
   const spectators = [];
@@ -777,8 +911,8 @@ export function createHub({ canvas, audio, onStation, onVault }) {
   // ---------------- Guards ----------------
   const guards = [];
   const guardRoutes = [
-    [[-8.5, 4.5], [-8.5, -6.5], [-3.5, -6.5], [-3.5, 4.5]],
-    [[8.5, -6.5], [8.5, 1.5], [3.2, 1.5], [3.2, -6.5]],
+    [[-2.6, 4.2], [2.6, 4.2], [2.6, -4.2], [-2.6, -4.2]],
+    [[-2.7, -6.2], [2.7, -6.2], [2.7, -13.2], [-2.7, -13.2]],
   ];
   guardRoutes.forEach((route, i) => {
     const npc = makeNpc({ coat: 0x23272d, trousers: 0x171a1e, skin: i ? 0xa26e4c : 0xd0a07c, hat: 'cap', accent: 0x9a2222, scale: 1.06 });
@@ -830,20 +964,20 @@ export function createHub({ canvas, audio, onStation, onVault }) {
   }
   drawBoard([]);
   const boardMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.8), new THREE.MeshBasicMaterial({ map: boardTex, transparent: true }));
-  boardMesh.position.set(6.9, 3.05, -WALL_Z + 0.08);
+  boardMesh.position.set(4.8, 3.3, -WALL_Z + 0.08);
   scene.add(boardMesh);
-  const boardFrame = box(scene, 3.86, 2.04, 0.12, steelDark, 6.9, 3.05, -WALL_Z + 0.02);
+  const boardFrame = box(scene, 3.86, 2.04, 0.12, steelDark, 4.8, 3.3, -WALL_Z + 0.01);
   boardFrame.receiveShadow = true;
 
   // ---------------- Dust / smoke particles ----------------
   const smokeTex = softDotTex();
-  const smokeCount = 150;
+  const smokeCount = 160;
   const smokePos = new Float32Array(smokeCount * 3);
   const smokeSeed = [];
   for (let i = 0; i < smokeCount; i++) {
-    smokePos[i * 3] = (Math.random() - 0.5) * 22;
+    smokePos[i * 3] = (Math.random() - 0.5) * WALL_X * 2;
     smokePos[i * 3 + 1] = 0.4 + Math.random() * 5.6;
-    smokePos[i * 3 + 2] = (Math.random() - 0.5) * 22;
+    smokePos[i * 3 + 2] = (Math.random() - 0.5) * WALL_Z * 2;
     smokeSeed.push({ sp: 0.05 + Math.random() * 0.12, ph: Math.random() * Math.PI * 2 });
   }
   const smokeGeo = new THREE.BufferGeometry();
@@ -868,7 +1002,8 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     const goldGlow = std(0xffcf7a, { emissive: 0xffb24a, emissiveIntensity: 1.7, roughness: 0.4 });
     box(wing, 0.55, 0.55, 0.1, goldGlow, -0.55, 1.5, 0.3);
     box(wing, 0.55, 0.55, 0.1, goldGlow, 0.55, 1.5, 0.3);
-    registerStation('expansion', wing, [-8.7, -8.4], 4.0, 1.7);
+    wing.rotation.y = Math.PI / 2;
+    registerStation('expansion', wing, [-18.7, -10.0], 4.6, 1.7);
   }
   {
     const med = new THREE.Group();
@@ -880,7 +1015,8 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     const green = std(0x3be38d, { emissive: 0x1fd873, emissiveIntensity: 2.2, roughness: 0.4 });
     box(med, 0.6, 0.18, 0.14, green, 0, 2.65, -0.55);
     box(med, 0.18, 0.6, 0.14, green, 0, 2.65, -0.55);
-    registerStation('medical', med, [9.9, -8.2], 3.6, 1.6);
+    med.rotation.y = -Math.PI / 2;
+    registerStation('medical', med, [-14.5, 9.0], 3.6, 1.6);
   }
   {
     const vip = new THREE.Group();
@@ -895,7 +1031,8 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     box(vip, 2.6, 0.12, 0.16, vipGlow, 0, 2.35, -0.5);
     const rope = std(0xb3262c, { roughness: 0.8 });
     cyl(vip, 0.045, 0.045, 2.3, rope, 0, 1.0, 0.7, 8, 0, 0, Math.PI / 2);
-    registerStation('vip', vip, [-10.0, 2.0], 3.3, 1.7);
+    vip.rotation.y = -Math.PI / 2;
+    registerStation('vip', vip, [14.5, 9.0], 3.3, 1.7);
   }
 
   // ---- Expansion 2: The Mind Room, The Money Room, Tournament Board ----
@@ -916,7 +1053,8 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     box(mind, 0.34, 0.12, 0.05, mindNeon, 0.13, 2.58, -0.3);
     box(mind, 0.14, 0.22, 0.05, mindNeon, 0.26, 2.44, -0.3);
     box(mind, 0.14, 0.12, 0.05, mindNeon, 0, 2.16, -0.3);
-    registerStation('mind', mind, [-6.4, 4.4], 4.0, 1.7);
+    mind.rotation.y = Math.PI / 2;
+    registerStation('mind', mind, [-13.2, 0.0], 3.9, 1.9);
   }
   {
     const money = new THREE.Group();
@@ -935,7 +1073,8 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     box(money, 0.08, 0.95, 0.08, goldGlow, -0.82, 2.08, -0.38);
     box(money, 0.08, 0.95, 0.08, goldGlow, 0.82, 2.08, -0.38);
     box(money, 1.46, 0.34, 0.06, rimGold, 0, 2.05, -0.36);
-    registerStation('money', money, [4.8, 9.0], 4.0, 1.7);
+    money.rotation.y = -Math.PI / 2;
+    registerStation('money', money, [13.2, 0.0], 3.9, 1.9);
   }
   {
     const ev = new THREE.Group();
@@ -948,7 +1087,134 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     box(ev, 0.1, 1.46, 0.1, magenta, 1.13, 1.65, -0.04);
     const rows = std(0xe8d8b8, { roughness: 0.6 });
     for (let i = 0; i < 4; i++) box(ev, 1.3 - i * 0.18, 0.08, 0.04, rows, 0, 2.06 - i * 0.26, -0.02);
-    registerStation('events', ev, [9.8, 1.4], 4.0, 1.7);
+    registerStation('events', ev, [0.0, -8.8], 3.9, 1.7);
+  }
+
+  // ---- Vault decor so every room reads as its own vault ----
+  {
+    const addShelf = (x, z) => {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      scene.add(g);
+      box(g, 3.8, 3.2, 0.5, woodDark, 0, 1.6, 0);
+      box(g, 3.9, 0.14, 0.62, wood, 0, 3.25, 0);
+      for (let s = 0; s < 4; s++) {
+        box(g, 3.6, 0.06, 0.54, wood, 0, 0.35 + s * 0.75, 0.02);
+        for (let i = 0; i < 12; i++) {
+          const c = [0x7a5cff, 0x4fc8c8, 0xd9a54c, 0xb3262c, 0x4a7a4a, 0xe0d8c8][(i + s) % 6];
+          box(g, 0.2 + ((i * 7 + s) % 3) * 0.03, 0.45 + ((i + s) % 3) * 0.08, 0.34, std(c, { roughness: 0.85 }), -1.55 + i * 0.28, 0.62 + s * 0.75, 0.12, 0, 0, (i % 3 - 1) * 0.04);
+        }
+      }
+      staticBlockers.push({ x, z, r: 1.3 });
+    };
+    addShelf(-17.8, -4.45);
+    addShelf(-17.8, 4.45);
+    const addPed = (x, z, color) => {
+      cyl(scene, 0.5, 0.65, 0.9, steelDark, x, 0.45, z, 10);
+      cyl(scene, 0.16, 0.24, 1.15, steel, x, 0.8, z, 8);
+      const glow = std(color, { emissive: color, emissiveIntensity: 1.7, roughness: 0.35 });
+      box(scene, 0.52, 0.52, 0.52, glow, x, 1.5, z, 0, 0.6, 0.25);
+      staticBlockers.push({ x, z, r: 0.85 });
+    };
+    addPed(-18.9, -2.9, 0x8a6cff);
+    addPed(-18.9, 2.9, 0x6ad8ff);
+
+    const addSafe = (x, z, ry) => {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      g.rotation.y = ry;
+      scene.add(g);
+      box(g, 1.9, 2.4, 1.1, std(0x3e3a35, { roughness: 0.5, metalness: 0.65 }), 0, 1.2, 0);
+      box(g, 1.55, 2.05, 0.1, std(0x282522, { roughness: 0.42, metalness: 0.72 }), 0, 1.2, 0.56);
+      const dial = std(0xd9a54c, { roughness: 0.3, metalness: 0.85 });
+      cyl(g, 0.2, 0.2, 0.09, dial, 0.25, 1.45, 0.64, 16, Math.PI / 2, 0, 0);
+      box(g, 0.07, 0.6, 0.08, dial, -0.35, 1.3, 0.64);
+      staticBlockers.push({ x, z, r: 1.25 });
+    };
+    addSafe(18.7, -3.4, -Math.PI / 2);
+    addSafe(18.7, 3.4, -Math.PI / 2);
+    for (const [cx, cz, n] of [[16.8, -4.25, 5], [16.8, 4.25, 4]]) {
+      for (let k = 0; k < n; k++) {
+        cyl(scene, 0.22, 0.22, 0.08, k % 2 ? std(0x9a6c22, { roughness: 0.35, metalness: 0.85 }) : std(0xe0b04a, { roughness: 0.25, metalness: 0.9 }), cx, 0.04 + k * 0.085, cz, 18);
+      }
+      staticBlockers.push({ x: cx, z: cz, r: 0.65 });
+    }
+
+    // North vault props
+    box(scene, 1.2, 1.2, 1.2, std(0x3a332a, { roughness: 0.9 }), -5.8, 0.6, -13.2, 0, 0.3, 0);
+    box(scene, 0.8, 0.8, 0.8, std(0x4a3220, { roughness: 0.9 }), -5.4, 1.6, -13.1, 0, -0.2, 0);
+    staticBlockers.push({ x: -5.7, z: -13.2, r: 1.05 });
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3 - r; c++) box(scene, 0.6, 0.22, 0.3, std(0xe0b04a, { roughness: 0.25, metalness: 0.88 }), 5.5 + c * 0.62 + r * 0.3, 0.11 + r * 0.23, -13.4, 0, 0.1, 0);
+    staticBlockers.push({ x: 6.0, z: -13.4, r: 1.0 });
+
+    // Underground wing crates
+    box(scene, 1.3, 1.3, 1.3, std(0x3a332a, { roughness: 0.9 }), -10.4, 0.65, -13.2, 0, 0.25, 0);
+    box(scene, 0.7, 0.7, 0.7, std(0x4a3220, { roughness: 0.9 }), -10.3, 1.65, -13.1, 0, -0.2, 0);
+    staticBlockers.push({ x: -10.4, z: -13.2, r: 1.05 });
+    box(scene, 1.1, 1.1, 1.1, std(0x3a332a, { roughness: 0.9 }), -18.6, 0.55, -6.2, 0, -0.2, 0);
+    staticBlockers.push({ x: -18.6, z: -6.2, r: 0.9 });
+
+    // Sniper range wall targets
+    const targetTex = canvasTex(256, 256, (g) => {
+      g.fillStyle = '#12100e';
+      g.fillRect(0, 0, 256, 256);
+      for (const [r, col] of [[108, '#e8e2d4'], [86, '#b3262c'], [64, '#e8e2d4'], [42, '#b3262c'], [20, '#f0cf8e']]) {
+        g.fillStyle = col;
+        g.beginPath();
+        g.arc(128, 128, r, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = '#12100e';
+      g.beginPath();
+      g.arc(128, 128, 10, 0, Math.PI * 2);
+      g.fill();
+    });
+    for (const tx of [11.2, 16.8]) {
+      const board = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.4), new THREE.MeshStandardMaterial({ map: targetTex, roughness: 0.8 }));
+      board.position.set(tx, 3.4, -14.86);
+      scene.add(board);
+      box(scene, 1.65, 1.65, 0.1, std(0x23211e, { roughness: 0.9 }), tx, 3.4, -14.95);
+    }
+    box(scene, 1.2, 1.0, 1.2, std(0x2c3a2d, { roughness: 0.85 }), 18.6, 0.5, -13.4, 0, 0.35, 0);
+    staticBlockers.push({ x: 18.6, z: -13.4, r: 0.95 });
+
+    // Medical bay cabinets and cart
+    box(scene, 3.0, 2.4, 0.55, std(0xc8d2cc, { roughness: 0.8 }), -17.6, 1.2, 14.4);
+    box(scene, 0.16, 0.9, 0.08, std(0x3be38d, { emissive: 0x1fd873, emissiveIntensity: 1.8, roughness: 0.4 }), -17.6, 1.7, 14.1);
+    box(scene, 0.7, 0.16, 0.08, std(0x3be38d, { emissive: 0x1fd873, emissiveIntensity: 1.8, roughness: 0.4 }), -17.6, 1.7, 14.1);
+    staticBlockers.push({ x: -17.6, z: 14.4, r: 1.45 });
+    box(scene, 1.4, 0.8, 0.7, std(0x8a9490, { roughness: 0.5, metalness: 0.4 }), -10.8, 0.45, 13.8);
+    box(scene, 1.1, 0.08, 0.5, std(0x3be38d, { roughness: 0.8 }), -10.8, 0.88, 13.8);
+    staticBlockers.push({ x: -10.8, z: 13.8, r: 0.85 });
+
+    // VIP lounge sofa and side table
+    const velvet = std(0x54102f, { roughness: 0.9 });
+    box(scene, 3.2, 0.55, 1.0, velvet, 14.5, 0.36, 14.1);
+    box(scene, 3.2, 1.1, 0.3, velvet, 14.5, 1.0, 14.5);
+    for (const sx of [-1.55, 1.55]) box(scene, 0.3, 0.9, 1.0, velvet, 14.5 + sx, 0.62, 14.1);
+    staticBlockers.push({ x: 14.5, z: 14.1, r: 1.65 });
+    cyl(scene, 0.5, 0.5, 0.08, brass, 18.0, 0.62, 13.7, 16);
+    cyl(scene, 0.08, 0.12, 0.6, steelDark, 18.0, 0.3, 13.7, 8);
+    cyl(scene, 0.12, 0.14, 0.55, std(0x1b3324, { roughness: 0.3 }), 18.0, 0.92, 13.7, 10);
+    staticBlockers.push({ x: 18.0, z: 13.7, r: 0.75 });
+    for (const rz of [6.0, 12.0]) {
+      cyl(scene, 0.14, 0.18, 0.08, brass, 15.4, 0.04, rz, 12);
+      cyl(scene, 0.05, 0.05, 1.05, brass, 15.4, 0.55, rz, 8);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), std(0xffcf7a, { emissive: 0xffb24a, emissiveIntensity: 1.4, roughness: 0.3 }));
+      orb.position.set(15.4, 1.15, rz);
+      scene.add(orb);
+    }
+
+    // Entrance vault lockers and crates
+    box(scene, 0.6, 3.0, 2.6, std(0x3a4248, { roughness: 0.6, metalness: 0.4 }), -6.35, 1.5, 13.3);
+    for (const lz of [12.7, 13.3, 13.9]) {
+      box(scene, 0.06, 2.6, 0.5, steelDark, -6.03, 1.5, lz);
+      box(scene, 0.05, 0.18, 0.1, brass, -6.0, 1.5, lz + 0.16);
+    }
+    staticBlockers.push({ x: -6.3, z: 13.3, r: 1.35 });
+    box(scene, 1.2, 1.2, 1.2, std(0x3a332a, { roughness: 0.9 }), 6.1, 0.6, 13.5, 0, 0.3, 0);
+    box(scene, 0.75, 0.75, 0.75, std(0x4a3220, { roughness: 0.9 }), 6.0, 1.6, 13.4, 0, -0.2, 0);
+    staticBlockers.push({ x: 6.05, z: 13.45, r: 1.0 });
   }
 
   const labels = document.createElement('div');
@@ -956,16 +1222,16 @@ export function createHub({ canvas, audio, onStation, onVault }) {
   const labelsHost = document.getElementById('labels');
   const labelEls = {};
   const labelDefs = {
-    chess: { pos: new THREE.Vector3(0, 2.85, 0.5) },
-    poker: { pos: new THREE.Vector3(-6.0, 3.05, -2.5) },
-    blackjack: { pos: new THREE.Vector3(6.0, 3.05, -2.5) },
-    sniper: { pos: new THREE.Vector3(7.2, 4.0, 5.6) },
-    expansion: { pos: new THREE.Vector3(-10.6, 5.5, -8.4) },
-    medical: { pos: new THREE.Vector3(10.9, 5.5, -8.2) },
-    vip: { pos: new THREE.Vector3(-10.4, 4.8, 2.0) },
-    mind: { pos: new THREE.Vector3(-7.6, 4.9, 4.4) },
-    money: { pos: new THREE.Vector3(6.4, 4.9, 9.0) },
-    events: { pos: new THREE.Vector3(10.2, 4.9, 1.4) },
+    chess: { pos: new THREE.Vector3(0, 2.95, 0.2) },
+    poker: { pos: new THREE.Vector3(-4.8, 2.95, -2.8) },
+    blackjack: { pos: new THREE.Vector3(4.8, 2.95, -2.8) },
+    sniper: { pos: new THREE.Vector3(14.0, 3.15, -10.0) },
+    expansion: { pos: new THREE.Vector3(-18.15, 3.7, -10.0) },
+    medical: { pos: new THREE.Vector3(-14.5, 3.1, 9.0) },
+    vip: { pos: new THREE.Vector3(14.5, 3.1, 9.0) },
+    mind: { pos: new THREE.Vector3(-13.2, 3.05, 0.0) },
+    money: { pos: new THREE.Vector3(13.2, 3.05, 0.0) },
+    events: { pos: new THREE.Vector3(0.0, 3.15, -8.8) },
   };
   for (const id of Object.keys(labelDefs)) {
     const el = document.createElement('button');
@@ -995,9 +1261,10 @@ export function createHub({ canvas, audio, onStation, onVault }) {
       const pad = lockedGroups[id];
       if (built[id]) {
         st.group.add(builtGroups[id].clone(true));
-        st.group.position.set(id === 'poker' ? -6.0 : id === 'blackjack' ? 6.0 : 7.2, 0, id === 'poker' ? -2.5 : id === 'blackjack' ? -2.5 : 5.6);
+        const p = { poker: [-4.8, -2.8], blackjack: [4.8, -2.8], sniper: [14.0, -10.0] }[id];
+        st.group.position.set(p[0], 0, p[1]);
         st.group.traverse((o) => { if (o.isMesh) { o.userData.station = id; o.castShadow = true; } });
-        st.radius = id === 'sniper' ? 2.0 : 2.35;
+        st.radius = id === 'sniper' ? 2.0 : 2.15;
       } else {
         st.group.add(pad);
         st.radius = 1.85;
@@ -1005,8 +1272,9 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     }
     // keep blockers in sync
     blockers.length = 0;
-    blockers.push({ x: 0, z: 0.5, r: 1.7 });
-    blockers.push({ x: -7.2, z: 7.6, r: 2.1 });
+    blockers.push(...staticBlockers);
+    blockers.push({ x: 0, z: 0.2, r: 1.7 });
+    blockers.push({ x: 4.3, z: 10.8, r: 2.0 });
     for (const id of ['poker', 'blackjack', 'sniper']) {
       const st = stations[id];
       stations[id].x = st.group.position.x;
@@ -1113,12 +1381,15 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
     const ny = -((clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(new THREE.Vector2(nx, ny), camera);
-    const hits = raycaster.intersectObjects([chessGroup, stations.poker.group, stations.blackjack.group, stations.sniper.group, stations.expansion.group, stations.medical.group, stations.vip.group, stations.mind.group, stations.money.group, stations.events.group, vault], true);
+    const hits = raycaster.intersectObjects([chessGroup, stations.poker.group, stations.blackjack.group, stations.sniper.group, stations.expansion.group, stations.medical.group, stations.vip.group, stations.mind.group, stations.money.group, stations.events.group, vault, wallsGroup], true);
     for (const h of hits) {
+      if (h.object.userData.blocksPick) return null;
       let o = h.object;
       while (o && !o.userData.station) o = o.parent;
       if (o && o.userData.station) return o.userData.station;
-      if (h.distance < 9) return 'vault';
+      let inVault = false;
+      for (let p = h.object; p; p = p.parent) { if (p === vault) { inVault = true; break; } }
+      if (inVault && h.distance < 9) return 'vault';
     }
     return null;
   }
@@ -1256,48 +1527,94 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     f += -joy.y;
     s += joy.x;
     const len = Math.hypot(f, s);
-    if (len > 0.05) {
+    const moving = len > 0.05;
+    let cx = player.x;
+    let cz = player.z;
+    if (moving) {
       if (len > 1) { f /= len; s /= len; }
       const legInj = getSave().injuries?.leg || 0;
       const moveFactor = Math.max(0.4, 1 - 0.18 * legInj);
-      const limping = legInj > 0;
       const speed = 3.3 * moveFactor;
       const sin = Math.sin(player.yaw);
       const cos = Math.cos(player.yaw);
       const nx = player.x + (-sin * f + cos * s) * speed * dt;
       const nz = player.z + (-cos * f - sin * s) * speed * dt;
-      // collisions: room bounds and station circles
-      let cx = THREE.MathUtils.clamp(nx, -WALL_X + 0.75, WALL_X - 0.75);
-      let cz = THREE.MathUtils.clamp(nz, -WALL_Z + 0.85, WALL_Z - 0.85);
+      const canStand = (x, z) => {
+        if (x < -WALL_X + 0.8 || x > WALL_X - 0.8 || z < -WALL_Z + 0.8 || z > WALL_Z - 0.8) return false;
+        for (const w of wallRects) {
+          if (x > w.x1 - PLAYER_R && x < w.x2 + PLAYER_R && z > w.z1 - PLAYER_R && z < w.z2 + PLAYER_R) return false;
+        }
+        return true;
+      };
+      const hitsCircle = (x, z) => {
+        for (const b of blockers) {
+          const dx = x - b.x;
+          const dz = z - b.z;
+          if (dx * dx + dz * dz < b.r * b.r) return true;
+        }
+        return false;
+      };
+      const free = (x, z) => canStand(x, z) && !hitsCircle(x, z);
+      // Move each axis on its own so the player slides along walls and door frames
+      if (free(nx, cz)) cx = nx;
+      if (free(cx, nz)) cz = nz;
+      // If a built table lands on the player, push them out to the side
       for (const b of blockers) {
         const dx = cx - b.x;
         const dz = cz - b.z;
         const d = Math.hypot(dx, dz);
         if (d < b.r) {
-          cx = b.x + (dx / (d || 1)) * b.r;
-          cz = b.z + (dz / (d || 1)) * b.r;
+          const px = b.x + (dx / (d || 1)) * b.r;
+          const pz = b.z + (dz / (d || 1)) * b.r;
+          if (canStand(px, pz)) { cx = px; cz = pz; }
+          else if (canStand(px, cz)) cx = px;
+          else if (canStand(cx, pz)) cz = pz;
         }
       }
-      player.x = THREE.MathUtils.clamp(cx, -WALL_X + 0.75, WALL_X - 0.75);
-      player.z = THREE.MathUtils.clamp(cz, -WALL_Z + 0.85, WALL_Z - 0.85);
-      const moving = Math.hypot(f, s) > 0.1;
-      if (moving) {
-        player.stepPhase += dt * 7.8 * moveFactor;
-        player.bob += dt * 7.8 * moveFactor;
-        const stepNow = Math.sin(player.stepPhase);
-        if (stepNow < -0.92 && stepAccum <= 0) {
-          sfx.step(Math.floor(player.stepPhase / Math.PI) % 2 === 0);
-          stepAccum = 0.2;
-        }
-        stepAccum -= dt;
-      } else {
-        player.bob += dt * 1.2;
+      player.stepPhase += dt * 7.8 * moveFactor;
+      player.bob += dt * 7.8 * moveFactor;
+      const stepNow = Math.sin(player.stepPhase);
+      if (stepNow < -0.92 && stepAccum <= 0) {
+        sfx.step(Math.floor(player.stepPhase / Math.PI) % 2 === 0);
+        stepAccum = 0.2;
       }
+      stepAccum -= dt;
+    } else {
+      player.bob += dt * 1.2;
     }
+    player.x = cx;
+    player.z = cz;
     const legHurt = (getSave().injuries?.leg || 0) > 0;
     const bobY = Math.abs(Math.sin(player.bob)) * (legHurt ? 0.045 : 0.035) + (legHurt ? Math.abs(Math.sin(player.bob * 0.5)) * 0.055 : 0);
     camera.position.set(player.x, player.y + bobY, player.z);
     camera.rotation.set(player.pitch, player.yaw, Math.sin(player.bob * 0.5) * (legHurt ? 0.028 : 0.006));
+  }
+
+  function segCrossesRect(px, pz, qx, qz, w) {
+    const dx = qx - px;
+    const dz = qz - pz;
+    let tmin = 0, tmax = 1;
+    for (const [p, d, lo, hi] of [[px, dx, w.x1, w.x2], [pz, dz, w.z1, w.z2]]) {
+      if (Math.abs(d) < 1e-6) {
+        if (p < lo || p > hi) return false;
+      } else {
+        let t1 = (lo - p) / d;
+        let t2 = (hi - p) / d;
+        if (t1 > t2) [t1, t2] = [t2, t1];
+        tmin = Math.max(tmin, t1);
+        tmax = Math.min(tmax, t2);
+        if (tmin > tmax) return false;
+      }
+    }
+    return true;
+  }
+
+  function labelVisibleFromPlayer(pos) {
+    const dx = pos.x - player.x;
+    const dz = pos.z - player.z;
+    if (dx * dx + dz * dz > 15 * 15) return false;
+    for (const w of wallRects) if (segCrossesRect(player.x, player.z, pos.x, pos.z, w)) return false;
+    return true;
   }
 
   function updateLabels() {
@@ -1306,15 +1623,15 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     for (const id of Object.keys(labelEls)) {
       const entry = labelEls[id];
       tmpV.copy(entry.pos).project(camera);
-      const onScreen = tmpV.z < 1 && tmpV.z > -1 && Math.abs(tmpV.x) < 1.05 && Math.abs(tmpV.y) < 1.08;
-      // hide labels behind the camera or blocked far away by fog if needed
+      const onScreen = labelVisibleFromPlayer(entry.pos) && tmpV.z < 1 && tmpV.z > -1 && Math.abs(tmpV.x) < 1.05 && Math.abs(tmpV.y) < 1.08;
+      // hide labels behind walls, behind the camera, or in another vault
       if (!onScreen) {
         entry.el.classList.add('offscreen');
         continue;
       }
       entry.el.classList.remove('offscreen');
-      const x = (tmpV.x * 0.5 + 0.5) * w;
-      const y = (-tmpV.y * 0.5 + 0.5) * h;
+      const x = THREE.MathUtils.clamp((tmpV.x * 0.5 + 0.5) * w, 96, w - 96);
+      const y = THREE.MathUtils.clamp((-tmpV.y * 0.5 + 0.5) * h, 84, h - 96);
       entry.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
     }
   }
@@ -1355,12 +1672,8 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     // Beacon spin & pulse
     beacon.userData.beams.forEach((b) => { b.rotation.y = t * 0.8; });
     beaconLight.intensity = 120 + Math.sin(t * 3.2) * 42;
-    // Flicker lamps slightly
-    for (const key of Object.keys(lamps)) {
-      const l = lamps[key];
-      if (!l.group.visible) continue;
-      l.light.intensity = l.base * (0.9 + Math.sin(t * 7 + l.base) * 0.045) * (Math.random() > 0.985 ? 0.4 : 1);
-    }
+    // Move the light pool to the nearest lamps and flicker them slightly
+    updateLampPool(t);
     // Locked-pad beacon pulse
     for (const id of ['poker', 'blackjack', 'sniper']) {
       if (builtState[id]) continue;
@@ -1394,8 +1707,8 @@ export function createHub({ canvas, audio, onStation, onVault }) {
       const near = nearestStation();
       const hint = document.getElementById('hub-hint');
       if (near === 'vault') hint.textContent = 'VAULT DOOR — click it or press E to open / close';
-      else if (near) hint.textContent = `Press E or click: ${({ mind: 'THE MIND ROOM', money: 'THE MONEY ROOM', events: 'TOURNAMENTS', expansion: 'UNDERGROUND WING', medical: 'MEDICAL BAY', vip: 'VIP LOUNGE' }[near]) || GAME_INFO[near]?.name || near}`;
-      else hint.textContent = 'WASD / drag to move — click a table or a sign to play or build';
+      else if (near) hint.textContent = `Press E or click: ${({ chess: 'CHESS TABLE', poker: 'POKER & ROULETTE', blackjack: 'BLACKJACK DEN', sniper: 'SNIPER RANGE', mind: 'THE MIND ROOM', money: 'THE MONEY ROOM', events: 'TOURNAMENTS', expansion: 'UNDERGROUND WING', medical: 'MEDICAL BAY', vip: 'VIP LOUNGE' }[near]) || GAME_INFO[near]?.name || near}`;
+      else hint.textContent = 'Explore the basement vaults — WASD / drag to walk, click a table or press E near it';
     }
   }
 
@@ -1414,11 +1727,13 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     resize();
     last = performance.now();
     raf = requestAnimationFrame(loop);
-    // reset view to look at chess table
-    player.x = 0;
-    player.z = 8.6;
-    player.yaw = 0;
-    player.pitch = -0.07;
+    // Keep the player where they stood, so leaving a table returns them to that vault.
+    if (player.z < -WALL_Z + 0.8 || player.z > WALL_Z - 0.8 || player.x < -WALL_X + 0.8 || player.x > WALL_X - 0.8) {
+      player.x = 0;
+      player.z = 13.2;
+      player.yaw = 0;
+      player.pitch = -0.05;
+    }
   }
   function leave() {
     active = false;
