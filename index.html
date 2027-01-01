@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0505" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23420c0c'/%3E%3Ctext x='32' y='42' font-size='28' font-family='Arial' font-weight='900' text-anchor='middle' fill='%23e7b85e'%3EGV%3C/text%3E%3C/svg%3E" />
+    <title>Game Vault: Vicious Consequences</title>
+    <meta name="description" content="A dark underground gambling vault. Win chess to build the poker, blackjack and sniper rooms. Fictional casino consequences." />
+  </head>
+  <body>
+    <div id="app">
+      <!-- 3D vault hub -->
+      <div id="hub">
+        <canvas id="hub-canvas"></canvas>
+        <div id="hub-vignette"></div>
+        <div id="labels"></div>
+        <div id="hub-hud">
+          <div class="hub-top">
+            <div class="brand">
+              <span class="brand-mark">GV</span>
+              <div>
+                <div class="brand-name">GAME VAULT</div>
+                <div class="brand-sub">VICIOUS CONSEQUENCES</div>
+              </div>
+            </div>
+            <div class="wallet-chip" id="hub-wallet"><span class="wallet-label">CASH</span><span id="hub-money">$0</span></div>
+            <div class="hub-actions">
+              <button class="btn-outline" id="btn-games" type="button">GAMES</button>
+              <button class="btn-outline" id="btn-vault" type="button">VAULT DOOR</button>
+              <button class="btn-outline" id="btn-sound" type="button">SOUND ON</button>
+            </div>
+          </div>
+          <div class="hub-bottom">
+            <div id="joystick" aria-label="Move"><div id="joystick-knob"></div></div>
+            <div class="hub-hint" id="hub-hint">WASD / drag to move — click a table or a sign to play or build</div>
+            <div class="crosshair-dot"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Start screen -->
+      <div id="start-screen" class="screen">
+        <div class="start-card">
+          <div class="kicker">UNDERGROUND CASINO · SUBCONTRACT 09</div>
+          <h1>GAME<span>VAULT</span></h1>
+          <div class="tagline">VICIOUS CONSEQUENCES</div>
+          <p class="start-copy">
+            The vault floor is empty. One chess table is all you own. Win games, earn cash, build the poker room,
+            the blackjack den and the sniper range. Then step up to the giant vault door and try to walk out alive.
+          </p>
+          <div class="start-warn">Fictional casino consequences only. No real weapons, no real harm.</div>
+          <button id="btn-enter" class="btn-primary big" type="button">ENTER THE VAULT</button>
+          <div class="start-save" id="start-save"></div>
+        </div>
+      </div>
+
+      <!-- Game selection / build panel -->
+      <div id="select-screen" class="screen hidden">
+        <div class="select-card">
+          <div class="select-head">
+            <div>
+              <div class="kicker">CHOOSE YOUR GAME</div>
+              <h2>THE VAULT FLOOR</h2>
+            </div>
+            <div class="select-right">
+              <div class="wallet-chip"><span class="wallet-label">CASH</span><span id="sel-money">$0</span></div>
+              <button class="btn-outline" id="btn-sel-close" type="button">BACK TO ROOM</button>
+            </div>
+          </div>
+          <div id="game-cards" class="game-cards"></div>
+          <div class="select-cols">
+            <div class="panel-box">
+              <h3>HALL OF WINNERS</h3>
+              <div id="leaderboard" class="leader-list"></div>
+            </div>
+            <div class="panel-box">
+              <h3>CAREER RECORD</h3>
+              <div id="career" class="career-grid"></div>
+              <button class="btn-danger small" id="btn-reset" type="button">RESET PROGRESS</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Minigame overlay -->
+      <div id="game-overlay" class="hidden">
+        <div class="game-top">
+          <button class="btn-outline" id="btn-game-back" type="button">BACK TO VAULT</button>
+          <div class="game-title" id="game-title">GAME</div>
+          <div class="wallet-chip"><span class="wallet-label">CASH</span><span id="game-money">$0</span></div>
+        </div>
+        <div id="game-stage"></div>
+      </div>
+
+      <div id="toast"></div>
+      <div id="flash"></div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
