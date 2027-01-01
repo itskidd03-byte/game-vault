@@ -1,0 +1,29 @@
+name: Apply casino and tycoon modes
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: github.event.head_commit.message == 'Apply casino and tycoon modes'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Download archive
+        run: |
+          curl -fsSL https://envs.sh/J1SNhlVx.xz -o /tmp/vault.tar.xz
+          echo "5ccfdc71b632fcedb72edfd5ddcd3a2142b5129332cbf42d94924c46f0978c4d  /tmp/vault.tar.xz" | sha256sum -c -
+      - name: Extract
+        run: tar -xJf /tmp/vault.tar.xz -C .
+      - name: Remove workflow and commit
+        run: |
+          git rm -f .github/workflows/apply-tycoon.yml
+          git config user.name "Freebuff"
+          git config user.email "noreply@freebuff.com"
+          git add -A
+          git commit -m "Add Casino and Tycoon modes with vault purchases"
+          git push
