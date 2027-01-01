@@ -3,6 +3,7 @@ import { sfx } from './audio.js';
 import { recordMeeting, memoryLine } from './gamblers.js';
 import { applyElimination } from './consequences.js';
 import * as world from './world.js';
+import * as living from './living.js';
 
 const SUITS = ['s', 'h', 'd', 'c'];
 const RANK_TEXT = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
@@ -332,7 +333,21 @@ export function mountPoker(stage, ctx) {
   function doPlayerAction(action) {
     if (phase !== 'betting' || toAct !== 'p' || aiThinking) return;
     sfx.click();
+    living.notePlayerAction(action.type);
     applyAction('p', action);
+  }
+
+  // Adaptive personality: merges the AI's base style with legitimate history against the player.
+  function adaptivePersonality() {
+    const id = aiIndex === 0 ? 'vera' : 'milo';
+    const prof = living.aiProfile(id);
+    if (!prof || !prof.traits) return ai;
+    return {
+      ...ai,
+      aggr: Math.max(0.2, Math.min(0.85, prof.traits.aggr)),
+      bluff: Math.max(0.08, Math.min(0.65, prof.traits.bluff)),
+      tight: Math.max(0.3, Math.min(0.62, prof.traits.tight)),
+    };
   }
 
   function applyAction(who, action) {
@@ -522,7 +537,7 @@ export function mountPoker(stage, ctx) {
         minRaise,
         stack: stacks[1],
         bet: bets[1],
-        personality: ai,
+        personality: adaptivePersonality(),
         raiseCount,
       });
       let act = decision;

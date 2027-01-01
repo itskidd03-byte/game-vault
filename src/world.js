@@ -1,6 +1,7 @@
 // Persistent living casino: 3D aftermath remnants, cleaner schedule and history wall records.
 // Everything here survives reload. Remnants are real records that hub.js turns into 3D objects.
 import * as state from './state.js';
+import * as living from './living.js';
 
 const HUB_X = 20;
 const HUB_Z = 15;
@@ -184,6 +185,7 @@ export function recordConsequence(gameId, consequence) {
   }
   save.playerTrauma.scars = (save.playerTrauma.scars || 0) + 1;
   const spawned = kinds.map((kind) => spawnRemnant(gameId, kind));
+  living.onRemnant(gameId, kinds[0], save);
   state.persist();
   return spawned;
 }

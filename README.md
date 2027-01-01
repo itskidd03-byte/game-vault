@@ -131,6 +131,19 @@ Extras:
 - **3D room showcases:** all 54 showcase rooms have a unique theme, palette, floor pattern, 3D set, sign and animated 3D model built from real geometry and textures. Execution Chess and the Sniper Range keep their full 3D game canvases.
 - **Persistent save:** Expansion 2 progress lives in the same `gamevault-save-v1` localStorage save.
 
+## Expansion 3: The Living House
+
+- **Living population:** 33 independent identities (24 core + procedural extras): regular gamblers, high rollers, beginners, dealers, security, management, cleaners, medical staff, a loan collector, a suspicious stranger and a VIP. Each has traits, look, skill, style, money, relationships, memory, mood and a schedule. They arrive at the entrance, walk to tables, play, watch, drink at the bar, clean, patrol, leave, and the simulation keeps running while you are away.
+- **Offline simulation:** returning after time away runs bounded 3-minute steps (up to 20 steps / 8 hours). NPCs change rooms, play simulated matches, money moves, rooms wear and recover, and the House Newspaper records what happened.
+- **Adaptive poker AI:** the poker opponents keep legitimate memory of your wins, losses and observed actions (raise/call/fold/check). `aiProfile()` turns that into a bounded Beginner → Legendary profile and adjusts aggression, bluffing and tightness. AI never sees hidden cards or random outcomes. `memoryLine()` returns recognition lines for all 15 existing gamblers.
+- **Persistent rooms:** all 14 rooms store condition, cleanliness, damage, last activity, matches, population, active games and closed state. `#hub-remember` and the HOUSE overview show the live floor.
+- **New rooms in the hub:** The Bar (rumors, drinks, debt talk), Surveillance (live camera feeds, incident history, tape clue), Owner's Office (locked until 2 clues; audience gives the brass basement key) and Maintenance (sealed until the key; abandoned basement and GHOST achievement). The existing Medical Bay also has a Recovery Ward rest action (+15 health for $10).
+- **Economy and loans:** NPC balances and simulated matches move the economy (table take, casino revenue, dealer wages, NPC money). House markers: borrow $50/$100 with a 20% fee, due in 5 minutes; overdue debt grows 15% and brings Iva the collector to the floor.
+- **Story and director:** 7 clues, 4 story chapters, missing-gambler cases, the Owner, the double agent M. at the Bar, and a narrative event director with 12 incidents (power outage, security lockdown, VIP arrival, disputes, tournament announcement, dealer replacement, missing guest, secret invitation, maintenance alert, stranger note, loan collection, adapted table). Only one event runs at a time, with cooldowns and prerequisites, so storylines do not contradict.
+- **Reputation and achievements:** points from wins, championships, clues and losses produce NEW FACE → REGULAR → SERIOUS GAMBLER → HIGH ROLLER → HOUSE LEGEND. NPCs react to your record. 12 achievements include hidden ones (GHOST, THE OBSERVER, NO EASY MONEY, KNOWN FACE, DOUBLE LIFE, DEBT FREE).
+- **Controls:** click HOUSE in the top bar (or open the new room labels in the hub with E) to open the living dashboard: FLOOR, PEOPLE, ECONOMY, STORY, THE BAR, SURVEILLANCE, OWNER'S OFFICE, MAINTENANCE, RECORDS, ACHIEVEMENTS.
+- **Online multiplayer is not implemented yet.** It needs an authoritative server (accounts, validated wagers, shared rooms, chat, leaderboards). Single-player works fully offline and saves to the same `gamevault-save-v1` localStorage save under `living`.
+
 ## Consequence engine
 
 One shared system handles every room:
@@ -157,7 +170,7 @@ Progress, cash, injuries, health, stats, gambler memory and VIP unlocks save in 
 
 ## Controls
 
-- **Basement hub:** walk the nine connected vault rooms through open doorways. Use WASD, arrow keys or the touch joystick to walk, drag to look, click a table or floating label to play, or press E near a station to interact. The top bar has GAMES, VAULT DOOR and SOUND. Leaving a game returns you to the same table.
+- **Basement hub:** walk the nine connected vault rooms through open doorways. Use WASD, arrow keys or the touch joystick to walk, drag to look, click a table or floating label to play, or press E near a station to interact. The top bar has HOUSE, GAMES, VAULT DOOR, INSPECT and SOUND. Leaving a game returns you to the same table.
 - **Base games:** chess, poker, blackjack and sniper controls are unchanged.
 - **Expansion rooms:** all mouse/tap controls are on the room panel. Every room has BEGIN, play, result and PLAY AGAIN / BACK TO VAULT buttons.
 - **Mobile:** the layout stacks for small screens, the hub has a touch joystick, and all expansion rooms use large tap targets.
@@ -167,7 +180,7 @@ Progress, cash, injuries, health, stats, gambler memory and VIP unlocks save in 
 ```bash
 npm install
 npm run dev      # http://localhost:3100
-npm test         # logic tests (poker ranks, blackjack totals, economy, consequence engine, gambler memory, VIP unlock, Expansion 2 state, daily, unlocks, tournaments)
+npm test         # logic tests (poker ranks, blackjack totals, economy, consequence engine, gambler memory, VIP unlock, Expansion 2 state, daily, unlocks, tournaments, Expansion 3 living NPCs, loans, adaptive AI, rooms, story, events, offline simulation)
 npm run build    # production build in dist/
 ```
 

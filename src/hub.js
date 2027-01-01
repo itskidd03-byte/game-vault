@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { GAME_INFO, formatMoney, getSave } from './state.js';
 import { sfx } from './audio.js';
 import * as world from './world.js';
+import * as living from './living.js';
+import { buildLivingCrowd } from './living-hub.js';
 import {
   buildPlayerCharacter, buildViewArms, buildRemnantsGroup, createHistoryWall,
   buildDealers, buildCleaner, applyCharacterState,
@@ -1122,6 +1124,90 @@ export function createHub({ canvas, audio, onStation, onVault, onWhisper }) {
     registerStation('events', ev, [0.0, -8.8], 3.9, 1.7);
   }
 
+  // ---- Expansion 3: The Bar, Surveillance, Owner's Office and Maintenance ----
+  {
+    // The Bar: a real counter with stools, bottles and a lit sign in the south hall.
+    const barG = new THREE.Group();
+    const barWood = std(0x4a2c1a, { roughness: 0.65 });
+    const brassM = std(0xc58f3a, { roughness: 0.32, metalness: 0.82 });
+    box(barG, 3.6, 1.05, 0.75, barWood, 0, 0.52, -0.35);
+    box(barG, 3.75, 0.1, 0.95, brassM, 0, 1.08, -0.35);
+    box(barG, 3.2, 2.2, 0.3, std(0x2a1710, { roughness: 0.85 }), 0, 1.1, -1.25);
+    for (let i = 0; i < 9; i++) {
+      const c = [0x2e7a4a, 0xa9782c, 0x8a1f24, 0x4a6a8a, 0x6a2a6a][i % 5];
+      cyl(barG, 0.045, 0.055, 0.4, std(c, { roughness: 0.35, emissive: c, emissiveIntensity: 0.12 }), -1.45 + i * 0.36, 1.65 + ((i % 3) * 0.28), -1.06, 8);
+    }
+    for (let i = 0; i < 4; i++) {
+      cyl(barG, 0.2, 0.2, 0.08, std(0x2a1c14), -1.2 + i * 0.8, 0.62, 0.62, 12);
+      cyl(barG, 0.06, 0.08, 0.6, steelDark, -1.2 + i * 0.8, 0.32, 0.62, 8);
+    }
+    const barSign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshBasicMaterial({
+      map: canvasTex(512, 128, (g) => {
+        g.fillStyle = '#160b07'; g.fillRect(0, 0, 512, 128);
+        g.strokeStyle = '#d9a54c'; g.lineWidth = 6; g.strokeRect(4, 4, 504, 120);
+        g.fillStyle = '#ffcf7a'; g.font = '900 72px Georgia, serif'; g.textAlign = 'center'; g.fillText('THE BAR', 256, 92);
+      }), transparent: true, fog: false,
+    }));
+    barSign.position.set(0, 3.8, -1.12);
+    barG.add(barSign);
+    registerStation('bar', barG, [-3.4, 8.8], 2.7, 1.55);
+
+    // Surveillance: a monitor desk with green screens in the east room.
+    const survG = new THREE.Group();
+    box(survG, 2.3, 0.9, 0.9, std(0x20262b, { roughness: 0.6, metalness: 0.35 }), 0, 0.45, 0);
+    for (let i = 0; i < 3; i++) {
+      box(survG, 0.58, 0.42, 0.05, std(0x0a1614, { emissive: 0x3be0b0, emissiveIntensity: 0.55, roughness: 0.35 }), -0.65 + i * 0.65, 1.35, 0.15, 0, -0.25 + i * 0.25, 0);
+    }
+    box(survG, 0.08, 0.5, 0.08, steelDark, -0.5, 1.0, 0.1);
+    box(survG, 0.08, 0.5, 0.08, steelDark, 0.5, 1.0, 0.1);
+    const survSign = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.42), new THREE.MeshBasicMaterial({
+      map: canvasTex(512, 112, (g) => {
+        g.fillStyle = '#06100e'; g.fillRect(0, 0, 512, 112);
+        g.strokeStyle = '#3be0b0'; g.lineWidth = 4; g.strokeRect(3, 3, 506, 106);
+        g.fillStyle = '#8fe6c8'; g.font = '900 54px Segoe UI, sans-serif'; g.textAlign = 'center'; g.fillText('SURVEILLANCE', 256, 74);
+      }), transparent: true, fog: false,
+    }));
+    survSign.position.set(0, 2.6, 0);
+    survG.add(survSign);
+    registerStation('surveillance', survG, [15.7, -2.4], 2.9, 1.35);
+
+    // Owner's Office: a dark locked door on the north-east wall.
+    const ownerG = new THREE.Group();
+    box(ownerG, 1.5, 2.4, 0.22, std(0x1b0d10, { roughness: 0.55, metalness: 0.25 }), 0, 1.2, 0);
+    box(ownerG, 1.7, 2.55, 0.12, std(0x3a2418, { roughness: 0.6 }), 0, 1.28, -0.08);
+    box(ownerG, 0.16, 0.24, 0.07, brassM, 0.5, 1.15, 0.14);
+    const ownerLight = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff6a4a }));
+    ownerLight.position.set(0, 2.62, 0.1);
+    ownerG.add(ownerLight);
+    const ownerSign = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.3), new THREE.MeshBasicMaterial({
+      map: canvasTex(420, 96, (g) => { g.fillStyle = '#170a0c'; g.fillRect(0, 0, 420, 96); g.fillStyle = '#ffd27a'; g.font = '900 40px Georgia, serif'; g.textAlign = 'center'; g.fillText('OWNER', 210, 60); }),
+      transparent: true, fog: false,
+    }));
+    ownerSign.position.set(0, 2.92, 0.02);
+    ownerG.add(ownerSign);
+    ownerG.rotation.y = -Math.PI / 2;
+    registerStation('owner', ownerG, [18.3, -6.9], 3.0, 1.2);
+
+    // Maintenance: a rusted steel door near the Medical Bay.
+    const maintG = new THREE.Group();
+    box(maintG, 1.7, 2.5, 0.2, std(0x2a2e30, { roughness: 0.8, metalness: 0.4 }), 0, 1.25, 0);
+    box(maintG, 1.9, 0.22, 0.3, std(0x3a3f42, { roughness: 0.7, metalness: 0.5 }), 0, 2.5, 0);
+    for (const yy of [0.5, 1.0, 1.5, 2.0]) box(maintG, 1.72, 0.06, 0.24, std(0x1b1f20, { roughness: 0.6, metalness: 0.5 }), 0, yy, 0.08);
+    box(maintG, 0.14, 0.2, 0.08, brassM, 0.52, 1.2, 0.16);
+    cyl(maintG, 0.07, 0.07, 2.8, std(0x4a3a2a, { roughness: 0.6, metalness: 0.5 }), -1.2, 1.5, 0.05, 8);
+    const maintSign = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 0.36), new THREE.MeshBasicMaterial({
+      map: canvasTex(460, 90, (g) => {
+        g.fillStyle = '#0c0f10'; g.fillRect(0, 0, 460, 90);
+        g.strokeStyle = '#8a9490'; g.lineWidth = 4; g.strokeRect(3, 3, 454, 84);
+        g.fillStyle = '#cfd8d2'; g.font = '900 38px Segoe UI, sans-serif'; g.textAlign = 'center'; g.fillText('MAINTENANCE', 230, 58);
+      }), transparent: true, fog: false,
+    }));
+    maintSign.position.set(0, 3.08, 0.02);
+    maintG.add(maintSign);
+    maintG.rotation.y = Math.PI / 2;
+    registerStation('maintenance', maintG, [-17.4, 6.8], 3.1, 1.25);
+  }
+
   // ---- Vault decor so every room reads as its own vault ----
   {
     const addShelf = (x, z) => {
@@ -1264,6 +1350,10 @@ export function createHub({ canvas, audio, onStation, onVault, onWhisper }) {
     mind: { pos: new THREE.Vector3(-13.2, 3.05, 0.0) },
     money: { pos: new THREE.Vector3(13.2, 3.05, 0.0) },
     events: { pos: new THREE.Vector3(0.0, 3.15, -8.8) },
+    bar: { pos: new THREE.Vector3(-3.4, 3.05, 8.8) },
+    surveillance: { pos: new THREE.Vector3(15.7, 3.05, -2.4) },
+    owner: { pos: new THREE.Vector3(18.1, 3.2, -6.9) },
+    maintenance: { pos: new THREE.Vector3(-17.2, 3.35, 6.8) },
   };
   for (const id of Object.keys(labelDefs)) {
     const el = document.createElement('button');
@@ -1292,6 +1382,11 @@ export function createHub({ canvas, audio, onStation, onVault, onWhisper }) {
   scene.add(playerRig.group);
   const viewArms = buildViewArms(getSave());
   camera.add(viewArms.group);
+  const livingCrowd = buildLivingCrowd();
+  scene.add(livingCrowd.group);
+  const hubEl = document.getElementById('hub');
+  const eventBannerEl = document.getElementById('living-event');
+  let lastEventKey = '';
   let aftermathGroup = null;
   let activeRemnantCache = [];
   let inspecting = false;
@@ -1303,6 +1398,7 @@ export function createHub({ canvas, audio, onStation, onVault, onWhisper }) {
     chess: 'CHESS TABLE', poker: 'POKER & ROULETTE', blackjack: 'BLACKJACK DEN', sniper: 'SNIPER RANGE',
     expansion: 'UNDERGROUND WING', medical: 'MEDICAL BAY', vip: 'VIP LOUNGE', mind: 'THE MIND ROOM',
     money: 'THE MONEY ROOM', events: 'TOURNAMENTS', vault: 'VAULT DOOR',
+    bar: 'THE BAR', surveillance: 'SURVEILLANCE', owner: "OWNER'S OFFICE", maintenance: 'MAINTENANCE',
   };
   const hintEl = document.getElementById('hub-hint');
   const rememberEl = document.getElementById('hub-remember');
@@ -1313,7 +1409,32 @@ export function createHub({ canvas, audio, onStation, onVault, onWhisper }) {
   function updateRememberHud() {
     if (!rememberEl) return;
     const sum = world.worldSummary();
-    rememberEl.innerHTML = `<span>CASINO MEMORY · ${sum.active} REMNANTS · ${sum.cleaned} CLEANED</span><span class="${sum.cleanliness > 70 ? 'clean' : 'dirty'}">FLOOR ${sum.cleanliness}% CLEAN · HISTORY ${sum.history} ENTRIES</span>`;
+    const st = living.status();
+    rememberEl.innerHTML = `<span>CASINO MEMORY · ${sum.active} REMNANTS · ${sum.cleaned} CLEANED</span><span class="${sum.cleanliness > 70 ? 'clean' : 'dirty'}">FLOOR ${sum.cleanliness}% CLEAN · HISTORY ${sum.history} ENTRIES</span><span class="living-line">LIVE: <b>${st.present} PEOPLE</b> · ${st.activeGames} AI GAMES · ${st.reputation.title} · DEBT $${st.debt.total} · STORY CH.${st.chapter} · ${st.clues}/${st.totalClues} CLUES</span>`;
+  }
+
+  function updateEventBanner() {
+    const L = living.ensure(getSave());
+    const ev = L.activeEvent;
+    if (hubEl) hubEl.dataset.event = ev?.defId || '';
+    if (!eventBannerEl) return;
+    const key = ev ? `${ev.id}:${Math.max(0, Math.ceil((ev.endsAt - Date.now()) / 1000))}` : '';
+    if (key === lastEventKey) return;
+    lastEventKey = key;
+    if (ev) {
+      const left = Math.max(0, Math.ceil((ev.endsAt - Date.now()) / 1000));
+      eventBannerEl.innerHTML = `<b>${ev.title} · ${left}s</b><span>${ev.text}</span>`;
+      eventBannerEl.classList.add('on');
+    } else {
+      eventBannerEl.classList.remove('on');
+      eventBannerEl.innerHTML = '';
+    }
+  }
+
+  function refreshLiving() {
+    livingCrowd.sync();
+    updateRememberHud();
+    updateEventBanner();
   }
 
   function refreshWorld() {
@@ -1326,7 +1447,9 @@ export function createHub({ canvas, audio, onStation, onVault, onWhisper }) {
     aftermathGroup = buildRemnantsGroup(list);
     scene.add(aftermathGroup);
     historyWall.update(world.historyEntries());
+    livingCrowd.sync();
     updateRememberHud();
+    updateEventBanner();
   }
 
   function setInspect(force) {
@@ -1499,6 +1622,10 @@ export function createHub({ canvas, audio, onStation, onVault, onWhisper }) {
       mind: () => ['THE MIND ROOM — OPEN', '15 PUZZLES · FREE', 'open'],
       money: () => ['THE MONEY ROOM — OPEN', '15 COIN GAMES · FREE', 'open'],
       events: () => ['TOURNAMENTS — OPEN', '6 FREE EVENTS + THE HOUSE', 'open'],
+      bar: () => ['THE BAR — ENTER', 'RUMORS · DRINKS · HOUSE DEBT', 'open'],
+      surveillance: () => ['SURVEILLANCE — ENTER', 'MONITORS · INCIDENT HISTORY', 'open'],
+      owner: () => (living.ownerUnlocked() ? ["OWNER'S OFFICE — ENTER", 'THE OWNER IS WAITING', 'open'] : ["OWNER'S OFFICE — LOCKED", 'FIND 2 CLUES FIRST', 'locked']),
+      maintenance: () => (living.ensure().story.flags.basementUnlocked ? ['MAINTENANCE — OPEN', 'ABANDONED BASEMENT', 'open'] : ['MAINTENANCE — SEALED', 'BRASS KEY REQUIRED', 'locked']),
     };
     for (const id of Object.keys(defs)) {
       const [text, sub, cls] = defs[id]();
@@ -1574,7 +1701,7 @@ export function createHub({ canvas, audio, onStation, onVault, onWhisper }) {
     const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
     const ny = -((clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(new THREE.Vector2(nx, ny), camera);
-    const hits = raycaster.intersectObjects([chessGroup, stations.poker.group, stations.blackjack.group, stations.sniper.group, stations.expansion.group, stations.medical.group, stations.vip.group, stations.mind.group, stations.money.group, stations.events.group, vault, wallsGroup], true);
+    const hits = raycaster.intersectObjects([chessGroup, stations.poker.group, stations.blackjack.group, stations.sniper.group, stations.expansion.group, stations.medical.group, stations.vip.group, stations.mind.group, stations.money.group, stations.events.group, stations.bar.group, stations.surveillance.group, stations.owner.group, stations.maintenance.group, vault, wallsGroup], true);
     for (const h of hits) {
       if (h.object.userData.blocksPick) return null;
       let o = h.object;
@@ -1592,7 +1719,7 @@ export function createHub({ canvas, audio, onStation, onVault, onWhisper }) {
     const eye = new THREE.Vector3(player.x, 0, player.z);
     let best = null;
     let bestScore = 0.55;
-    for (const id of ['chess', 'poker', 'blackjack', 'sniper', 'expansion', 'medical', 'vip', 'mind', 'money', 'events']) {
+    for (const id of ['chess', 'poker', 'blackjack', 'sniper', 'expansion', 'medical', 'vip', 'mind', 'money', 'events', 'bar', 'surveillance', 'owner', 'maintenance']) {
       const st = stations[id];
       const dx = st.x - player.x;
       const dz = st.z - player.z;
@@ -1948,6 +2075,8 @@ export function createHub({ canvas, audio, onStation, onVault, onWhisper }) {
       if (dd < nrd) { nrd = dd; nearestRem = r; }
     }
     dealerSystem.update(dt, t, player, nearestRem);
+    livingCrowd.update(dt, t, player);
+    updateEventBanner();
     updateCleaner(dt, t);
     cleanerCheck -= dt;
     if (cleanerCheck <= 0) { cleanerCheck = 2; tryStartCleaner(Date.now()); }
@@ -1972,7 +2101,7 @@ export function createHub({ canvas, audio, onStation, onVault, onWhisper }) {
         else if (inspecting) hintEl.textContent = 'INSPECTION MODE — drag to turn the character · WASD to walk · V to return';
         else if (near === 'vault') hintEl.textContent = 'VAULT DOOR — click it or press E to open / close';
         else if (near) hintEl.textContent = `Press E to sit down: ${SEAT_LABELS[near] || GAME_INFO[near]?.name || near}`;
-        else hintEl.textContent = 'Explore the basement — WASD walk · SHIFT run · drag to look · V inspect body · E sit at a table';
+        else hintEl.textContent = 'Explore the basement — WASD walk · SHIFT run · drag to look · V inspect body · E interact · HOUSE opens the living floor';
       }
     }
   }
@@ -2031,6 +2160,7 @@ export function createHub({ canvas, audio, onStation, onVault, onWhisper }) {
     standUp,
     refreshImmersion,
     refreshWorld,
+    refreshLiving,
     reactAt: (station, sec) => dealerSystem.react(station, sec),
   };
 }

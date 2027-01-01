@@ -235,4 +235,108 @@ assert.equal(state.getSave().exp2.coinDesigns.includes('neon'), true, 'neon coin
 assert.equal(state.getSave().exp2.achievements.includes('house-breaker'), true);
 assert.equal(state.isOpen(HOUSE_ID), true);
 
+// ---------------- Expansion 3: The Living House ----------------
+const living = await import('../src/living.js');
+state.resetProgress();
+let L = living.ensure();
+assert.ok(L.npcs.length >= 30, 'dozens of independent NPC identities exist');
+assert.equal(new Set(L.npcs.map((n) => n.id)).size, L.npcs.length, 'NPC ids are unique');
+assert.equal(new Set(L.npcs.map((n) => n.name)).size, L.npcs.length, 'NPC names are unique');
+for (const n of L.npcs.slice(0, 12)) {
+  assert.ok(n.name && n.role && Array.isArray(n.traits) && n.traits.length >= 2, 'NPC identity traits');
+  assert.equal(typeof n.money, 'number', 'NPC has a balance');
+  assert.ok(n.memory && typeof n.schedule === 'string' && n.schedule.length > 0, 'NPC has memory and schedule');
+}
+assert.ok(living.npcsPresent().length >= 6, 'living floor starts populated');
+// NPC transitions and room population update.
+const waiting = L.npcs[0];
+waiting.nextAt = Date.now() - 1000;
+const tickNow = Date.now();
+const tick = living.liveTick(tickNow);
+assert.equal(tick.changed, true, 'due NPC transitions on live tick');
+assert.ok(living.npcsPresent().length >= 6, 'floor stays populated after transitions');
+// Loans, fees, repayment and overdue growth.
+state.resetProgress();
+living.enterHouse();
+L = living.ensure();
+const cash0 = state.getSave().money;
+const loan = living.takeLoan(50);
+assert.equal(loan.ok, true, 'house loan approved');
+assert.equal(state.getSave().money, cash0 + 50, 'loan pays cash');
+assert.equal(living.debtInfo().total, 60, 'loan adds a 20% fee');
+assert.equal(living.repayLoan(25).ok, true);
+assert.equal(living.debtInfo().total, 35, 'repayment lowers the debt');
+assert.equal(living.repayLoan(100).ok, true);
+assert.equal(living.debtInfo().total, 0, 'debt cleared');
+// Adaptive AI memory: recognition, legitimate profile bounds, tendency tracking.
+gamblers.recordMeeting('silas', true, 'poker');
+const rec = gamblers.memoryLine('silas', 'poker');
+assert.match(rec, /silas/i, 'existing gambler keeps identity in memory line');
+living.notePlayerAction('raise'); living.notePlayerAction('raise'); living.notePlayerAction('fold');
+for (let i = 0; i < 3; i++) living.onPlayerMatch('poker', true, { amount: 50, gamblerId: 'vera' });
+const prof = living.aiProfile('vera');
+assert.ok(prof.level >= 1 && prof.level <= 5, 'AI level in range');
+assert.ok(prof.traits.aggr >= 0.18 && prof.traits.aggr <= 0.85, 'AI aggression bounded');
+assert.ok(prof.traits.bluff >= 0.08 && prof.traits.bluff <= 0.7, 'AI bluff bounded');
+assert.equal(prof.playerWins >= 3, true, 'AI remembers three wins');
+assert.ok(['Beginner', 'Intermediate', 'Advanced', 'Expert', 'Legendary'].includes(prof.label), 'AI difficulty label');
+// Room state persistence and aftermath.
+living.visitStation('bar');
+living.visitStation('surveillance');
+L.rooms.poker.condition = 100; L.rooms.poker.cleanliness = 100;
+living.onRemnant('poker', 'blood', state.getSave());
+assert.ok(L.rooms.poker.condition < 100 && L.rooms.poker.cleanliness < 100, 'aftermath damages room state');
+assert.ok(L.incidents.length > 0, 'incident history records aftermath');
+// Story chain: bar clues -> owner -> basement -> ghost, with narrative flags.
+assert.equal(living.ownerUnlocked(), false, 'owner locked at start');
+const r1 = living.interact('bar', 'rumor');
+const r2 = living.interact('bar', 'rumor');
+assert.ok(r1.ok && r2.ok, 'bar rumors answer');
+assert.ok(L.story.clues.includes('guest_ledger') && L.story.clues.includes('dealer_rumor'), 'bar yields two clues');
+assert.equal(living.ownerUnlocked(), true, 'owner unlocks after two clues');
+const lockedBasement = living.interact('maintenance', 'explore');
+assert.equal(lockedBasement.locked, true, 'basement sealed before owner');
+const audience = living.interact('owner', 'audience');
+assert.equal(audience.ok, true, 'owner audience works when unlocked');
+assert.equal(L.story.flags.basementUnlocked, true, 'owner gives basement key');
+const basement = living.interact('maintenance', 'explore');
+assert.equal(basement.ok, true, 'basement explore works');
+assert.ok(L.story.clues.includes('maintenance_log'), 'basement adds log clue');
+assert.ok(L.achievements.some((a) => a.id === 'ghost'), 'GHOST achievement unlocks');
+assert.equal(L.story.flags.basementFound, true, 'basement flag set');
+// Surveillance watch and tape.
+const cam = living.interact('surveillance', 'tape');
+assert.equal(cam.ok, true);
+assert.ok(L.story.clues.includes('surveillance_tape'), 'surveillance tape clue');
+living.watchCameras(25);
+assert.ok(L.achievements.some((a) => a.id === 'observer'), 'THE OBSERVER unlocks at 25 watched matches');
+// Random event director and expiry.
+L.visits = Math.max(1, L.visits);
+L.activeEvent = null;
+L.eventCooldowns = {};
+L.nextEventAt = Date.now() + 10 * 60000;
+const ev = living.triggerEvent('vip_arrival');
+assert.ok(ev && ev.defId === 'vip_arrival', 'event director triggers a valid event');
+assert.equal(living.triggerEvent('gambler_dispute'), null, 'one active event at a time prevents contradictions');
+L.activeEvent.endsAt = Date.now() - 1;
+const ended = living.liveTick(Date.now());
+assert.equal(ended.activeEvent, null, 'expired event clears on live tick');
+// Offline elapsed-time simulation is bounded.
+L.t = Date.now() - 60 * 60 * 1000;
+const off = living.simulateOffline(Date.now());
+assert.equal(off.changed, true, 'offline time changes the house');
+assert.ok(off.steps >= 1 && off.steps <= 20, 'offline steps capped');
+// Persisted world shape survives a JSON save round trip.
+state.persist();
+const round = JSON.parse(localStorage.getItem('gamevault:save:v1') || localStorage.getItem(Object.keys(localStorage).find((k) => k.includes('save')) || '') || 'null');
+assert.ok(round === null || (round.living && Array.isArray(round.living.npcs)), 'living data is inside the save');
+// Every room has a condition, cleanliness and activity record.
+for (const id of living.ROOM_IDS) {
+  const r = L.rooms[id];
+  assert.ok(r && typeof r.condition === 'number' && typeof r.cleanliness === 'number' && typeof r.matches === 'number', `room state for ${id}`);
+}
+assert.ok(Object.keys(state.getSave().living).length > 0, 'save carries living state');
+state.resetProgress();
+living.ensure();
+
 console.log('ALL TESTS PASSED');

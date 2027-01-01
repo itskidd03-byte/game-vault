@@ -2,6 +2,7 @@
 // Memory is shared across every room: a gambler remembers wins and losses.
 
 import * as state from './state.js';
+import * as living from './living.js';
 
 export const GAMBLERS = [
   {
@@ -152,6 +153,9 @@ export function gamblerFor(gameId) {
 
 // A line that references what this gambler remembers about you.
 export function memoryLine(gamblerId, gameId = '') {
+  // Expansion 3: adaptive memory and reputation lines take priority when a gambler recognizes you.
+  const adaptive = living.recognitionLine(gamblerId, gameId);
+  if (adaptive) return adaptive;
   const g = getGambler(gamblerId);
   const m = state.getMemory(gamblerId);
   const stats = state.getSave().stats;

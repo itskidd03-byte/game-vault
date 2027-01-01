@@ -174,6 +174,7 @@ function freshSave() {
     aftermath: { remnants: [], cleanedCount: 0, lastClean: 0, cleanliness: 100 },
     history: [],
     playerTrauma: { hits: 0, scars: 0 },
+    living: null,
   };
 }
 
@@ -239,6 +240,7 @@ function load() {
       aftermath,
       history,
       playerTrauma,
+      living: data.living && typeof data.living === 'object' ? data.living : null,
     };
   } catch {
     return freshSave();

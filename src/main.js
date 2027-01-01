@@ -3,8 +3,11 @@ import './expansion.css';
 import './exp2.css';
 import './roomstage.css';
 import './immersion.css';
+import './living.css';
 import { attachRoomStage, cleanupRoomStage } from './roomstage.js';
 import * as world from './world.js';
+import * as living from './living.js';
+import { createLivingUI } from './living-ui.js';
 import { armsHtml } from './fp-arms.js';
 import * as state from './state.js';
 import {
@@ -168,6 +171,7 @@ function syncAll() {
     hub.refreshLabels(save.built, save.money);
     hub.refreshBoard(topWinners(5));
     hub.refreshImmersion?.();
+    hub.refreshLiving?.();
   }
   syncGameArms();
   syncInspect();
@@ -183,6 +187,12 @@ hub = createHub({
   onVault: () => hub.toggleVault(),
   onWhisper: (text, ms = 2600) => toast(text, ms),
 });
+window.hubStandUp = () => hub?.standUp?.();
+const livingUI = createLivingUI({
+  toast,
+  sync: () => { hub?.refreshLiving?.(); syncAll(); },
+});
+
 hub.setVaultListener((open) => {
   if (open) {
     toast('VAULT DOOR OPEN — every room is free. Step out a legend.', 2800);
@@ -219,8 +229,15 @@ els.enter.addEventListener('click', () => {
   hub.resize();
   hub.enter();
   hub.refreshBoard(topWinners(5));
+  living.beginVisit();
+  const enterRes = living.enterHouse();
+  hub.refreshLiving?.();
+  hub.refreshImmersion?.();
+  livingUI.update();
   syncAll();
-  toast('WELCOME TO THE VAULT — ALL GAMES FREE · OPTIONAL WAGERS · START WITH $50.', 3200);
+  toast(enterRes && enterRes.changed
+    ? 'WELCOME BACK TO THE HOUSE — THE FLOOR CHANGED WHILE YOU WERE AWAY. OPEN HOUSE TO SEE WHO IS HERE.'
+    : 'WELCOME TO THE HOUSE — ALL GAMES FREE · OPTIONAL WAGERS · THE CASINO IS ALIVE. OPEN HOUSE TO WATCH IT.', 3600);
 });
 
 // ---------------- Select / build panel ----------------
@@ -502,6 +519,7 @@ function renderMedicalPanel() {
         <div class="med-actions">
           <button type="button" class="btn-primary big" id="med-heal" ${canHeal ? '' : 'disabled'}>${clean ? 'NO TREATMENT NEEDED' : canHeal ? `TREAT ALL INJURIES — ${formatMoney(cost)}` : `NEED ${formatMoney(Math.max(0, cost - save.money))} MORE`}</button>
           <button type="button" class="btn-outline" id="med-exp">GO TO UNDERGROUND GAMES</button>
+          <button type="button" class="btn-outline" id="med-rest">REST IN RECOVERY WARD — $10 (+15 HEALTH)</button>
         </div>
         <div class="vip-small">The medical bay restores all injuries, full health and all five fingers. Cost: ${formatMoney(cost)}.</div>
       </div>
@@ -526,6 +544,13 @@ function renderMedicalPanel() {
   });
   const exp = els.cards.querySelector('#med-exp');
   if (exp) exp.addEventListener('click', () => { audio.sfx.click(); setTab('expansion'); });
+  const rest = els.cards.querySelector('#med-rest');
+  if (rest) rest.addEventListener('click', () => {
+    audio.sfx.click();
+    const res = living.interact('medical', 'rest');
+    toast(res.text, 2600);
+    if (res.ok) { syncAll(); renderMedicalPanel(); }
+  });
 }
 
 function renderLeaderboard() {
@@ -597,6 +622,15 @@ function tryBuild(id) {
 
 function onStation(id) {
   if (!entered) return;
+  if (living.ROOM_IDS.includes(id)) living.visitStation(id);
+  if (id === 'bar' || id === 'surveillance' || id === 'owner' || id === 'maintenance') {
+    els.select.classList.add('hidden');
+    livingUI.open(id);
+    if (id === 'owner' && !living.ownerUnlocked()) toast("OWNER'S OFFICE — LOCKED. FIND MORE CLUES AT THE BAR OR SURVEILLANCE.", 2800);
+    else if (id === 'maintenance' && !living.ensure().story.flags.basementUnlocked) toast('MAINTENANCE — SEALED. A BRASS KEY IS NEEDED.', 2600);
+    else toast(`${living.ROOM_META[id].name} — ${living.ROOM_META[id].room}.`, 2400);
+    return;
+  }
   if (id === 'expansion') { openSelect(null, 'expansion'); toast('UNDERGROUND WING — 14 free rooms. Pick a door. Wagers are optional.', 3000); return; }
   if (id === 'medical') { openSelect(null, 'medical'); return; }
   if (id === 'mind') { openSelect(null, 'mind'); toast('THE MIND ROOM — 15 free puzzle tables, four difficulties and personal bests.', 3000); return; }
@@ -611,6 +645,13 @@ function onStation(id) {
   openGame(id);
 }
 
+$('btn-living')?.addEventListener('click', () => {
+  audio.sfx.click();
+  if (inGame) return;
+  els.select.classList.add('hidden');
+  hub.standUp?.();
+  livingUI.open('overview');
+});
 $('btn-games').addEventListener('click', () => { audio.sfx.click(); openSelect(); });
 $('btn-inspect')?.addEventListener('click', () => {
   audio.sfx.click();
@@ -650,6 +691,9 @@ $('btn-reset').addEventListener('click', () => {
   hub.setBuilt(state.getSave().built);
   activeTab = 'vault';
   closeSelect();
+  livingUI.close?.();
+  hub.refreshLiving?.();
+  hub.refreshWorld?.();
   syncAll();
   renderStartSave();
   toast('PROGRESS RESET — YOU START AGAIN WITH $50. ALL GAMES FREE.', 2400);
@@ -767,8 +811,12 @@ function launchGame(id, stake) {
         }
         profit = amount;
       } else {
+        const stakePlayed = wager.armed ? wager.stake : 0;
         state.recordResult(game, win, amount);
         world.recordHistory(game, win, { amount });
+        try {
+          living.onPlayerMatch(game, win, { amount, wager: stakePlayed, gamblerId: gamblerFor(game)?.id || '' }, state.getSave());
+        } catch (err) { console.warn('living match record failed', err); }
         hub.reactAt?.(world.stationForGame(game), win ? 0.4 : 1.6);
         if (wager.armed && wager.stake > 0) {
           const stake = wager.stake;
@@ -841,11 +889,33 @@ function exitGame() {
   els.stage.innerHTML = '';
   els.labels.classList.remove('hidden');
   hub.enter();
+  hub.refreshLiving?.();
+  hub.refreshLiving?.();
+  hub.refreshImmersion?.();
   syncInspect();
   syncAll();
 }
 
 $('btn-game-back').addEventListener('click', () => exitGame());
+
+// The house keeps moving while the player is in the hub.
+let lastLivingEventId = '';
+setInterval(() => {
+  if (!entered) return;
+  try {
+    const res = living.liveTick(Date.now());
+    for (const n of living.drainNotifications()) toast(`${n.title}: ${n.text}`, 3800);
+    if (res.event) {
+      toast(`${res.event.title}: ${res.event.text}`, 4200);
+      audio.sfx.heartbeat?.();
+      flashScreen(90);
+    }
+    const evId = res.activeEvent?.id || '';
+    if (evId !== lastLivingEventId) lastLivingEventId = evId;
+    if (res.changed || res.activeEvent) hub?.refreshLiving?.();
+    if (!inGame && livingUI.isOpen()) livingUI.update();
+  } catch (err) { console.warn('living tick', err); }
+}, 1500);
 
 // Touch detection for joystick visibility
 if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) document.body.classList.add('is-touch');
