@@ -8,6 +8,7 @@ import { attachRoomStage, cleanupRoomStage } from './roomstage.js';
 import * as world from './world.js';
 import * as living from './living.js';
 import { createLivingUI } from './living-ui.js';
+import { preloadHumans } from './humans.js';
 import { armsHtml } from './fp-arms.js';
 import * as state from './state.js';
 import {
@@ -179,6 +180,9 @@ function syncAll() {
   renderLeaderboard();
   renderCareer();
 }
+
+// Real human models load once before the hub or any table is built.
+await preloadHumans();
 
 hub = createHub({
   canvas: $('hub-canvas'),

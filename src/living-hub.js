@@ -71,15 +71,32 @@ export function buildLivingCrowd() {
   group.name = 'living-crowd';
   const members = new Map(); // id -> { npc, human, phase, state, path, targetKey, activity }
 
+  function humanModelFor(n, female) {
+    const r = n.role;
+    if (r === 'Cleaner') return 'worker';
+    if (r === 'Security') return 'soldier';
+    if (r === 'Medical staff') return 'doctor';
+    if (r === 'Management') return 'businessMan';
+    if (r === 'Loan collector') return female ? 'businessWoman' : 'businessMan';
+    if (r === 'VIP gambler' || r === 'High roller') return female ? 'businessWoman' : 'businessMan';
+    if (r === 'Suspicious stranger') return 'casualMan';
+    if (female) return ['casualWoman', 'runner', 'businessWoman'][hashId(n.id) % 3];
+    return ['casualMan', 'businessMan'][hashId(n.id) % 2];
+  }
+
   function makeLook(n) {
     const look = n.look || {};
+    const female = Boolean(look.female);
     return {
+      model: humanModelFor(n, female), role: n.role,
       skin: look.skin, coat: look.coat, trousers: look.trousers, hair: look.hair,
-      hat: look.hat || 'none', female: Boolean(look.female), accent: look.accent || 0xd9a54c,
+      hat: look.hat || 'none', female, accent: look.accent || 0xd9a54c,
       apron: n.role === 'Medical staff' || n.role === 'Cleaner' || n.role === 'Management',
       mask: Boolean(look.mask) || n.role === 'Suspicious stranger',
       glasses: n.role === 'Management' || n.role === 'Loan collector',
-      scale: n.role === 'Security' ? 1.05 : 0.98 + (hashId(n.id) % 7) * 0.01,
+      hairStyle: look.hairStyle || (female ? ['long', 'bun', 'ponytail'][hashId(n.id) % 3] : 'short'),
+      scale: n.role === 'Security' ? 1.04 : 0.98 + (hashId(n.id) % 5) * 0.012,
+      seed: hashId(n.id) % 97,
     };
   }
 
@@ -110,10 +127,11 @@ export function buildLivingCrowd() {
     if (!m) return;
     group.remove(m.human.group);
     m.human.group.traverse((o) => {
+      if (o.userData?.sharedAsset) return; // clone shares template geometry and textures
       if (o.geometry) o.geometry.dispose();
       if (o.material) {
         const mats = Array.isArray(o.material) ? o.material : [o.material];
-        for (const mat of mats) { if (mat.map) mat.map.dispose(); mat.dispose(); }
+        for (const mat of mats) mat.dispose();
       }
     });
     members.delete(id);
@@ -235,6 +253,11 @@ export function buildLivingCrowd() {
       if (pd < 0.65 && pd > 0.001) {
         pos.x -= (pdx / pd) * (0.65 - pd);
         pos.z -= (pdz / pd) * (0.65 - pd);
+      }
+      // Real human Walk / Run clip while moving, Idle at tables and rooms.
+      if (h.tick) {
+        const moveSpeed = n.role === 'Security' ? 1.55 : n.role === 'Cleaner' ? 1.05 : 1.35;
+        h.tick(dt, { moving, speed: moving ? moveSpeed : 0, running: moving && n.role === 'Security' });
       }
     }
   }

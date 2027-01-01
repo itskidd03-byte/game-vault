@@ -184,4 +184,9 @@ npm test         # logic tests (poker ranks, blackjack totals, economy, conseque
 npm run build    # production build in dist/
 ```
 
-Built with Vite, Three.js and chess.js. Audio is synthesized with WebAudio (no asset files).
+Built with Vite, Three.js and chess.js. Audio is synthesized with WebAudio.
+
+## Credits and licences
+
+- **Character models:** “Free Rigged People” (Business Man, Business Woman, Casual Man, Casual Woman, Construction Worker, Doctor, Runner, Soldier) by vinish.dev (https://vinish.dev/free-3d-models/people), licensed under CC BY 4.0. Bundled locally in `public/models/people/` with Idle, Walk and Run clips.
+- All rooms, props, UI and audio are built in code for this project.

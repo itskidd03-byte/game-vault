@@ -2,7 +2,7 @@
   "name": "game-vault",
   "private": true,
   "version": "1.0.0",
-  "description": "Game Vault: Vicious Consequences - dark underground 3D casino with a living NPC house, adaptive AI and persistent aftermath",
+  "description": "Game Vault: Vicious Consequences - 3D casino games with themed room sets and animated models",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3100",

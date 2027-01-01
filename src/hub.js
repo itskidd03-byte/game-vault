@@ -1546,6 +1546,8 @@ export function createHub({ canvas, audio, onStation, onVault, onWhisper }) {
         cleanerJob = null;
       }
     }
+    // Real human walk or idle clip; the mop stays in the right hand bone.
+    if (cleanerJob) cleaner.npc.tick(dt, { moving: job.phase === 'walk', speed: 1.8 });
   }
 
   function updateWhisper(dt) {

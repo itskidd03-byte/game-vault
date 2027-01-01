@@ -305,6 +305,7 @@ export function attachRoomStage(stage, gameId) {
     canvas.removeEventListener('pointermove', onMove);
     canvas.removeEventListener('pointerleave', onLeave);
     scene.traverse((o) => {
+      if (o.userData?.sharedAsset) return; // rigged human clones share template geometry and textures
       if (o.geometry) o.geometry.dispose();
       if (o.material) {
         const mats = Array.isArray(o.material) ? o.material : [o.material];

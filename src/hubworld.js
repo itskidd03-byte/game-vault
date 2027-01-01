@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { gamblerFor, getGambler } from './gamblers.js';
 import { themeFor } from './roomthemes.js';
 import { KIND_LABELS, historyEntries } from './world.js';
+import { makeHuman, buildViewArms, applyCharacterState } from './humans.js';
+export { makeHuman, buildViewArms, applyCharacterState };
 
 const std = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0.08, ...opts });
 
@@ -34,292 +36,13 @@ function sphereMesh(parent, r, mat, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1)
   return m;
 }
 
-function addHand(parent, side, skinM, opts) {
-  const hand = new THREE.Group();
-  hand.position.set(0, -0.34, 0);
-  parent.add(hand);
-  boxMesh(hand, 0.115, 0.13, 0.075, skinM, 0, -0.015, 0.01);
-  // Finger order in this array is [thumb, index, middle, ring, pinky].
-  const fingers = [];
-  const stumps = [];
-  const specs = [
-    { len: 0.075, x: side * -0.065, y: -0.055, z: 0.025, rz: side * 0.65 },
-    { len: 0.095, x: -0.037, y: -0.085, z: 0.025, rz: 0 },
-    { len: 0.105, x: -0.012, y: -0.09, z: 0.025, rz: 0 },
-    { len: 0.095, x: 0.014, y: -0.085, z: 0.025, rz: 0 },
-    { len: 0.078, x: 0.039, y: -0.07, z: 0.02, rz: 0 },
-  ];
-  const brass = opts?.brass ? std(0xd9a54c, { roughness: 0.28, metalness: 0.9 }) : null;
-  for (const sp of specs) {
-    const f = boxMesh(hand, 0.021, sp.len, 0.022, skinM, sp.x * -side, sp.y, sp.z, 0, 0, (sp.rz || 0) * -side);
-    fingers.push(f);
-    const stump = sphereMesh(hand, 0.014, std(0x7a0f12, { roughness: 0.55, emissive: 0x3a0303, emissiveIntensity: 0.5 }), sp.x * -side, sp.y + 0.028, sp.z, 1, 0.7, 1);
-    stump.visible = false;
-    stumps.push(stump);
-  }
-  if (brass) {
-    const band = boxMesh(hand, 0.125, 0.032, 0.035, brass, 0, -0.015, 0.055);
-    band.visible = false;
-    hand.userData.brassBand = band;
-  }
-  hand.userData.fingers = fingers;
-  hand.userData.stumps = stumps;
-  return hand;
-}
-
-// Full low-poly human with face, hair, clothing, hands, fingers, shoes and optional accessories.
-export function makeHuman(opts = {}) {
-  const {
-    skin = 0xc7906a, coat = 0x30241f, trousers = 0x1b1918, shirt = 0x2f2520,
-    hair = 0x1a120e, accent = 0xd9a54c, hat = 'none', mask = false, glasses = false,
-    dress = false, apron = false, scale = 1, accessories = false, female = false,
-  } = opts;
-  const g = new THREE.Group();
-  const skinM = std(skin, { roughness: 0.72 });
-  const coatM = std(coat, { roughness: 0.86 });
-  const pantsM = std(trousers, { roughness: 0.9 });
-  const shirtM = std(shirt, { roughness: 0.82 });
-  const shoeM = std(0x14110f, { roughness: 0.55 });
-  const darkM = std(0x120d0a);
-  const hairM = std(hair, { roughness: 0.95 });
-  const accentM = std(accent, { roughness: 0.32, metalness: 0.68 });
-  const eyeWhiteM = std(0xf2ede2, { roughness: 0.4 });
-  const pupilM = std(0x0c0a09, { roughness: 0.3 });
-  const lipM = std(female ? 0x8a2a30 : 0x6f3a30, { roughness: 0.6 });
-
-  // Legs. Each leg pivots at the hip so the walk cycle rotates the whole limb.
-  const legs = [];
-  for (const side of [-1, 1]) {
-    const leg = new THREE.Group();
-    leg.position.set(side * 0.145, 0.9, 0);
-    g.add(leg);
-    boxMesh(leg, 0.155, 0.83, 0.18, pantsM, 0, -0.415, 0);
-    boxMesh(leg, 0.175, 0.105, 0.3, shoeM, 0, -0.86, 0.055);
-    // Folded trouser cuff and shoe shine.
-    boxMesh(leg, 0.17, 0.045, 0.19, std(0x0f0d0c, { roughness: 0.6 }), 0, -0.81, 0);
-    legs.push(leg);
-  }
-  // Hips / belt.
-  boxMesh(g, 0.42, 0.16, 0.25, pantsM, 0, 0.95, 0);
-  boxMesh(g, 0.44, 0.055, 0.27, std(0x17110d, { roughness: 0.45, metalness: 0.25 }), 0, 1.01, 0);
-  boxMesh(g, 0.07, 0.055, 0.05, accentM, 0, 1.01, 0.14);
-
-  // Torso (separate group so it can breathe and lean).
-  const torso = new THREE.Group();
-  torso.position.set(0, 1.02, 0);
-  g.add(torso);
-  if (dress) {
-    boxMesh(torso, 0.4, 0.52, 0.24, coatM, 0, 0.25, 0);
-    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.36, 0.62, 14, 1, false), coatM);
-    skirt.position.y = -0.16;
-    skirt.castShadow = true;
-    torso.add(skirt);
-  } else {
-    boxMesh(torso, 0.45, 0.56, 0.25, coatM, 0, 0.29, 0);
-    boxMesh(torso, 0.2, 0.46, 0.03, shirtM, 0, 0.35, 0.132);
-    // Lapels.
-    boxMesh(torso, 0.065, 0.32, 0.025, std(coat, { roughness: 0.75 }), -0.11, 0.38, 0.145, 0, 0, -0.22);
-    boxMesh(torso, 0.065, 0.32, 0.025, std(coat, { roughness: 0.75 }), 0.11, 0.38, 0.145, 0, 0, 0.22);
-    // Buttons.
-    for (let i = 0; i < 3; i++) sphereMesh(torso, 0.017, accentM, 0.03, 0.18 - i * 0.11, 0.148, 1, 1, 0.6);
-    // Shoulders.
-    boxMesh(torso, 0.56, 0.11, 0.25, coatM, 0, 0.55, 0);
-  }
-  if (apron) {
-    boxMesh(torso, 0.34, 0.52, 0.025, std(0xc9c2b2, { roughness: 0.9 }), 0, 0.18, 0.145);
-    boxMesh(torso, 0.12, 0.06, 0.03, std(0x8a1f24, { roughness: 0.8 }), 0, 0.33, 0.16);
-  }
-
-  // Arms.
-  function makeArm(side) {
-    const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.3, 0.5, 0);
-    torso.add(shoulder);
-    boxMesh(shoulder, 0.135, 0.34, 0.155, coatM, 0, -0.17, 0);
-    const elbow = new THREE.Group();
-    elbow.position.set(0, -0.34, 0);
-    shoulder.add(elbow);
-    boxMesh(elbow, 0.12, 0.31, 0.13, coatM, 0, -0.155, 0);
-    // Shirt cuff.
-    boxMesh(elbow, 0.128, 0.045, 0.138, shirtM, 0, -0.3, 0);
-    const hand = addHand(elbow, side, skinM, { brass: accessories && side === 1 });
-    // Default relaxed arm pose.
-    shoulder.rotation.set(0.05, 0, side * 0.08);
-    elbow.rotation.set(-0.28, 0, 0);
-    return { shoulder, elbow, hand, baseShoulder: 0.05, baseElbow: -0.28, side };
-  }
-  const armL = makeArm(-1);
-  const armR = makeArm(1);
-
-  // Neck and head.
-  cylMesh(g, 0.062, 0.075, 0.11, skinM, 0, 1.61, 0, 0, 0, 0, 10);
-  const head = new THREE.Group();
-  head.position.set(0, 1.77, 0);
-  g.add(head);
-  // Skull and jaw.
-  sphereMesh(head, 0.15, skinM, 0, 0.01, 0, 0.9, 1.06, 0.94);
-  boxMesh(head, 0.16, 0.09, 0.14, skinM, 0, -0.085, 0.015);
-  // Ears.
-  for (const s of [-1, 1]) sphereMesh(head, 0.035, skinM, s * 0.14, 0.0, 0, 0.55, 1, 0.8);
-  // Nose.
-  boxMesh(head, 0.032, 0.06, 0.055, skinM, 0, -0.012, 0.146, 0.28, 0, 0);
-  // Cheeks.
-  for (const s of [-1, 1]) sphereMesh(head, 0.045, std(skin, { roughness: 0.8 }), s * 0.075, -0.035, 0.11, 1, 0.7, 0.5);
-  // Eyes.
-  const eyes = [];
-  for (const s of [-1, 1]) {
-    const eye = new THREE.Group();
-    eye.position.set(s * 0.056, 0.035, 0.132);
-    head.add(eye);
-    sphereMesh(eye, 0.028, eyeWhiteM, 0, 0, 0, 1, 0.8, 0.55);
-    sphereMesh(eye, 0.013, pupilM, 0, 0, 0.016, 1, 1, 0.5);
-    eyes.push(eye);
-    // Brow.
-    boxMesh(head, 0.072, 0.014, 0.02, hairM, s * 0.058, 0.078, 0.134, 0, 0, s * (female ? 0.18 : -0.12));
-  }
-  // Mouth and lower lip.
-  const mouth = boxMesh(head, 0.066, 0.014, 0.025, lipM, 0, -0.066, 0.133, 0, 0, 0);
-  boxMesh(head, 0.046, 0.012, 0.02, lipM, 0, -0.082, 0.13, 0, 0, 0);
-
-  // Hair / headwear.
-  if (hat === 'fedora') {
-    cylMesh(head, 0.23, 0.235, 0.035, hairM, 0, 0.115, 0, 0, 0, 0, 16);
-    cylMesh(head, 0.135, 0.155, 0.17, hairM, 0, 0.2, 0, 0, 0, 0, 14);
-    cylMesh(head, 0.16, 0.162, 0.04, accentM, 0, 0.15, 0, 0, 0, 0, 14);
-  } else if (hat === 'cap') {
-    cylMesh(head, 0.155, 0.165, 0.09, coatM, 0, 0.115, 0, 0, 0, 0, 14);
-    boxMesh(head, 0.24, 0.025, 0.16, std(0x1b1512, { roughness: 0.8 }), 0, 0.075, 0.15);
-  } else if (hat === 'hood') {
-    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.185, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), coatM);
-    hood.position.set(0, 0.03, -0.025);
-    hood.castShadow = true;
-    head.add(hood);
-  } else if (hat === 'nurse') {
-    cylMesh(head, 0.158, 0.166, 0.08, std(0xe9ece8, { roughness: 0.85 }), 0, 0.115, 0, 0, 0, 0, 14);
-    boxMesh(head, 0.055, 0.035, 0.02, std(0xc22b2b, { roughness: 0.6 }), 0, 0.13, 0.16);
-    boxMesh(head, 0.03, 0.055, 0.02, std(0xc22b2b, { roughness: 0.6 }), 0, 0.13, 0.16);
-  } else {
-    // Sculpted hair cap and back.
-    const top = new THREE.Mesh(new THREE.SphereGeometry(0.158, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), hairM);
-    top.position.set(0, 0.03, -0.018);
-    top.castShadow = true;
-    head.add(top);
-    boxMesh(head, 0.27, 0.16, 0.1, hairM, 0, -0.015, -0.105);
-    if (female) {
-      boxMesh(head, 0.12, 0.34, 0.16, hairM, -0.15, -0.18, -0.06, 0, 0, -0.06);
-      boxMesh(head, 0.12, 0.34, 0.16, hairM, 0.15, -0.18, -0.06, 0, 0, 0.06);
-    }
-  }
-  if (mask) {
-    const maskM = std(0xe8dfd2, { roughness: 0.35 });
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.155, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), maskM);
-    m.position.set(0, 0.02, 0.01);
-    head.add(m);
-    // Painted grin.
-    boxMesh(head, 0.1, 0.022, 0.025, std(0x7a1414, { roughness: 0.5 }), 0, -0.065, 0.148, 0, 0, 0);
-    for (const s of [-1, 1]) boxMesh(head, 0.05, 0.018, 0.025, std(0x7a1414, { roughness: 0.5 }), s * 0.052, -0.05, 0.148, 0, 0, s * -0.45);
-    for (const s of [-1, 1]) sphereMesh(head, 0.022, darkM, s * 0.056, 0.036, 0.152, 1, 1.25, 0.4);
-  }
-  if (glasses) {
-    const frame = std(0x1a1c20, { roughness: 0.35, metalness: 0.6 });
-    for (const s of [-1, 1]) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.006, 6, 16), frame);
-      ring.position.set(s * 0.056, 0.035, 0.157);
-      head.add(ring);
-      boxMesh(head, 0.012, 0.01, 0.08, frame, s * 0.12, 0.04, 0.08);
-    }
-    boxMesh(head, 0.045, 0.008, 0.01, frame, 0, 0.04, 0.158);
-  }
-
-  // Always-built accessories (hidden until the save says otherwise).
-  const acc = {};
-  if (accessories) {
-    const crown = new THREE.Group();
-    crown.position.set(0, 0.19, 0);
-    head.add(crown);
-    cylMesh(crown, 0.15, 0.16, 0.075, accentM, 0, 0, 0, 0, 0, 0, 12);
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
-      boxMesh(crown, 0.05, 0.11, 0.03, accentM, Math.sin(a) * 0.13, 0.085, Math.cos(a) * 0.13);
-      sphereMesh(crown, 0.02, std(0xc0202e, { roughness: 0.3 }), Math.sin(a) * 0.13, 0.09, Math.cos(a) * 0.15);
-    }
-    crown.visible = false;
-    acc.crown = crown;
-    // Bandages for hand, arm, leg, head injuries.
-    const bandM = std(0xe4dccb, { roughness: 0.9 });
-    const bandL = boxMesh(armL.elbow, 0.135, 0.09, 0.145, bandM, 0, -0.23, 0);
-    bandL.visible = false;
-    acc.armBand = bandL;
-    const bandHand = boxMesh(armL.hand, 0.125, 0.085, 0.09, bandM, 0, -0.01, 0.015);
-    bandHand.visible = false;
-    acc.handBand = bandHand;
-    const bandLeg = boxMesh(legs[1], 0.17, 0.13, 0.2, bandM, 0, -0.48, 0.01);
-    bandLeg.visible = false;
-    acc.legBand = bandLeg;
-    const bandHead = boxMesh(head, 0.19, 0.06, 0.2, bandM, 0, 0.105, 0.0);
-    bandHead.visible = false;
-    acc.headBand = bandHead;
-    // Worn blood marks on the coat and face.
-    const bloodM = std(0x5e0c10, { roughness: 0.45 });
-    const b1 = sphereMesh(torso, 0.07, bloodM, -0.1, 0.34, 0.135, 1, 0.8, 0.22);
-    const b2 = sphereMesh(torso, 0.045, bloodM, 0.13, 0.18, 0.13, 1, 1.2, 0.2);
-    const b3 = sphereMesh(head, 0.035, bloodM, 0.09, -0.03, 0.13, 1, 0.9, 0.25);
-    [b1, b2, b3].forEach((b) => { b.visible = false; });
-    acc.blood = [b1, b2, b3];
-    // Gold cuffs.
-    const cuffM = std(0xffdc55, { roughness: 0.25, metalness: 0.9 });
-    const cl = boxMesh(armL.elbow, 0.132, 0.035, 0.142, cuffM, 0, -0.29, 0);
-    const cr = boxMesh(armR.elbow, 0.132, 0.035, 0.142, cuffM, 0, -0.29, 0);
-    cl.visible = false; cr.visible = false;
-    acc.cuffs = [cl, cr];
-  }
-  g.scale.setScalar(scale);
-  return {
-    group: g, head, torso, legs, eyes, mouth,
-    arms: { l: armL, r: armR },
-    handL: armL.hand, handR: armR.hand,
-    mats: { coat: coatM, pants: pantsM, shoe: shoeM, skin: skinM, shirt: shirtM, accent: accentM },
-    accessories: acc,
-  };
-}
-
-const REMOVAL = [4, 3, 2, 1, 0];
-
-export function applyCharacterState(npc, save = {}) {
-  const a = npc.accessories || {};
-  const eq = save.vip?.equipped || 'none';
-  const lost = Math.max(0, Math.min(5, Number(save.fingersLost) || 0));
-  const gone = new Set(REMOVAL.slice(0, lost));
-  if (a.crown) a.crown.visible = eq === 'crown';
-  if (a.cuffs) a.cuffs.forEach((m) => { m.visible = eq === 'gold-cuffs'; });
-  if (npc.handL?.userData?.brassBand) npc.handL.userData.brassBand.visible = eq === 'brass-knuckles';
-  if (npc.handR?.userData?.brassBand) npc.handR.userData.brassBand.visible = eq === 'brass-knuckles';
-  for (const hand of [npc.handL, npc.handR]) {
-    if (!hand?.userData?.fingers) continue;
-    const isLeft = hand === npc.handL;
-    hand.userData.fingers.forEach((f, i) => {
-      const missing = isLeft && gone.has(REMOVAL[i] ?? -1);
-      f.visible = !missing;
-      const st = hand.userData.stumps?.[i];
-      if (st) st.visible = missing;
-    });
-  }
-  const inj = save.injuries || {};
-  if (a.armBand) a.armBand.visible = (inj.arm || 0) > 0;
-  if (a.handBand) a.handBand.visible = (inj.hand || 0) > 0 || lost > 0;
-  if (a.legBand) a.legBand.visible = (inj.leg || 0) > 0;
-  if (a.headBand) a.headBand.visible = (inj.head || 0) > 0;
-  const hurt = (inj.hand || 0) + (inj.arm || 0) + (inj.leg || 0) + (inj.head || 0) + Math.max(0, (100 - (save.health ?? 100)) / 40);
-  if (a.blood) a.blood.forEach((b, i) => { b.visible = hurt > i * 0.6; });
-  if (npc.mats?.coat) npc.mats.coat.color.setHex(eq === 'blood-tux' ? 0x68101c : 0x2b2320);
-  if (npc.mats?.pants) npc.mats.pants.color.setHex(eq === 'blood-tux' ? 0x120d0d : 0x1b1918);
-  if (npc.mats?.shirt) npc.mats.shirt.color.setHex(eq === 'blood-tux' ? 0x170b0d : 0x2f2520);
-}
-
 // Full third-person player body plus visible first-person legs in the hub.
 export function buildPlayerCharacter(save = {}) {
-  const npc = makeHuman({ accessories: true, coat: 0x2b2320, trousers: 0x1b1918, shirt: 0x2f2520, skin: 0xc4916d, hair: 0x1a120e, accent: 0xc58f3a });
-  const { group, head, torso, legs, arms } = npc;
+  const npc = makeHuman({
+    accessories: true, model: 'businessMan', coat: 0x2b2320, trousers: 0x1b1918, shirt: 0x2f2520,
+    skin: 0xc4916d, hair: 0x1a120e, accent: 0xc58f3a, firstPersonLegs: true,
+  });
+  const { group, head, torso, arms, legs } = npc;
   function refresh(s = save) {
     applyCharacterState(npc, s);
   }
@@ -330,117 +53,17 @@ export function buildPlayerCharacter(save = {}) {
     const running = Boolean(st.running);
     const inspect = Boolean(st.inspect);
     const legHurt = (st.legInj || 0) > 0;
-    const speed = st.speed || (moving ? (running ? 10 : 7) : 0);
+    const speed = st.speed || (moving ? (running ? 4.6 : 2.2) : 0);
     const phase = st.phase || 0;
-    const amp = moving ? (running ? 0.72 : 0.5) : 0.03;
-    // Legs walk with a limp if the leg is hurt.
-    legs[0].rotation.x = Math.sin(phase) * amp * (legHurt ? 0.55 : 1);
-    legs[1].rotation.x = Math.sin(phase + Math.PI) * amp;
-    legs[0].rotation.z = moving ? Math.sin(phase * 0.5) * (legHurt ? 0.08 : 0.015) : 0;
-    // Torso breathing and forward lean when running.
+    // Real human clips drive the walk and run; slow the legs when a leg injury is active.
+    npc.setFirstPerson(!inspect);
+    head.rotation.x = Math.sin(t * 1.1) * 0.015;
     torso.position.y = 1.02 + (moving ? Math.abs(Math.sin(phase)) * 0.025 : Math.sin(t * 1.5) * 0.006);
     torso.rotation.x = running ? 0.12 : moving ? 0.04 : 0.01;
-    torso.rotation.z = moving && legHurt ? Math.sin(phase * 0.5) * 0.06 : 0;
-    torso.scale.y = 1 + Math.sin(t * 1.5) * 0.006;
-    // Arms swing opposite to the legs.
-    arms.l.shoulder.rotation.x = 0.05 - Math.sin(phase) * amp * 0.75;
-    arms.r.shoulder.rotation.x = 0.05 + Math.sin(phase) * amp * 0.75;
-    arms.l.elbow.rotation.x = -0.28 - Math.max(0, -Math.sin(phase)) * 0.25;
-    arms.r.elbow.rotation.x = -0.28 - Math.max(0, Math.sin(phase)) * 0.25;
-    // Head look / breathing.
-    head.rotation.x = Math.sin(t * 1.1) * 0.015;
-    // In first person, hide everything except legs/feet so the body does not block the camera.
-    head.visible = inspect;
-    torso.visible = inspect;
-    // Arms are not shown in first person because camera-mounted arms are used instead.
-    arms.l.shoulder.visible = inspect;
-    arms.r.shoulder.visible = inspect;
-    legs.forEach((l) => { l.visible = true; });
-    group.visible = true;
-    void speed;
+    npc.tick(dt, { moving, running, speed: legHurt ? speed * 0.55 : speed });
+    void legs; void arms;
   }
   return { npc, group, head, torso, arms, legs, refresh, update };
-}
-
-// First-person arms, mounted on the hub camera as children. Hands respond to missing fingers.
-export function buildViewArms(save = {}) {
-  const g = new THREE.Group();
-  const skinM = std(0xc4916d, { roughness: 0.7 });
-  const sleeveM = std(0x2b2320, { roughness: 0.86 });
-  const bandM = std(0xe4dccb, { roughness: 0.9 });
-  const arms = {};
-  for (const side of [-1, 1]) {
-    const arm = new THREE.Group();
-    arm.position.set(side * 0.36, -0.62, -1.1);
-    arm.rotation.set(-0.05, side * 0.2, side * 0.1);
-    g.add(arm);
-    // Sleeve from lower edge toward hand.
-    boxMesh(arm, 0.16, 0.17, 0.52, sleeveM, 0, 0, 0.08);
-    boxMesh(arm, 0.17, 0.06, 0.08, std(0x16100e, { roughness: 0.6 }), 0, 0, -0.18);
-    const hand = new THREE.Group();
-    hand.position.set(0, 0.015, -0.28);
-    arm.add(hand);
-    boxMesh(hand, 0.125, 0.075, 0.16, skinM, 0, 0, -0.04);
-    // Fingers point forward toward the table. Order here matches [thumb, index, middle, ring, pinky].
-    const fingers = [];
-    const stumps = [];
-    const fx = [-0.055, -0.025, 0.005, 0.035, 0.06];
-    const fl = [0.075, 0.105, 0.115, 0.105, 0.085];
-    const fz = [0.0, -0.015, -0.01, 0.0, 0.01];
-    const thumb = boxMesh(hand, 0.036, 0.04, 0.085, skinM, side * -0.065, -0.006, -0.075, 0, side * 0.55, 0);
-    fingers.push(thumb);
-    stumps.push(sphereMesh(hand, 0.018, std(0x7a0f12, { roughness: 0.55 }), side * -0.085, -0.006, -0.105, 1, 1, 0.7));
-    for (let i = 1; i < 5; i++) {
-      const f = boxMesh(hand, 0.026, 0.032, fl[i], skinM, -fx[i] * side, 0.0, -0.12 - fl[i] * 0.3, 0, 0, 0);
-      fingers.push(f);
-      stumps.push(sphereMesh(hand, 0.016, std(0x7a0f12, { roughness: 0.55 }), -fx[i] * side, 0.0, -0.115 - fl[i] * 0.52, 1, 1, 0.7));
-    }
-    stumps.forEach((s) => { s.visible = false; });
-    hand.userData.fingers = fingers;
-    hand.userData.stumps = stumps;
-    const bandage = boxMesh(hand, 0.135, 0.085, 0.09, bandM, 0, 0, -0.075);
-    bandage.visible = false;
-    const knuckles = boxMesh(hand, 0.13, 0.028, 0.035, std(0xd9a54c, { roughness: 0.28, metalness: 0.9 }), 0, 0.01, -0.115);
-    knuckles.visible = false;
-    arms[side < 0 ? 'l' : 'r'] = { arm, hand, fingers, stumps, bandage, knuckles, baseY: -0.62, baseX: side * 0.36, side };
-  }
-  function refresh(s = save) {
-    const lost = Math.max(0, Math.min(5, Number(s.fingersLost) || 0));
-    const gone = new Set(REMOVAL.slice(0, lost));
-    const inj = s.injuries || {};
-    const eq = s.vip?.equipped || 'none';
-    const left = arms.l;
-    left.fingers.forEach((f, i) => {
-      const missing = gone.has(REMOVAL[i] ?? -1);
-      f.visible = !missing;
-      left.stumps[i].visible = missing;
-    });
-    // Right hand keeps its fingers. One missing finger count is the left-hand table penalty.
-    left.bandage.visible = (inj.hand || 0) > 0 || lost > 0;
-    left.knuckles.visible = eq === 'brass-knuckles';
-    const sleeveColor = eq === 'blood-tux' ? 0x68101c : 0x2b2320;
-    sleeveM.color.setHex(sleeveColor);
-  }
-  refresh(save || {});
-  let reach = 0;
-  function triggerReach() { reach = 1; }
-  function update(dt, st = {}) {
-    const t = st.t || 0;
-    const bob = st.bob || 0;
-    const moving = Boolean(st.moving);
-    reach = Math.max(0, reach - dt * 1.6);
-    const reachY = Math.sin(Math.min(1, reach) * Math.PI) * 0.18;
-    const reachZ = Math.sin(Math.min(1, reach) * Math.PI) * 0.22;
-    for (const side of ['l', 'r']) {
-      const a = arms[side];
-      const ph = side === 'l' ? 0 : Math.PI;
-      a.arm.position.x = a.baseX + Math.sin(bob * 0.5 + ph) * (moving ? 0.018 : 0.004);
-      a.arm.position.y = a.baseY + Math.abs(Math.sin(bob)) * (moving ? 0.022 : 0.005) - Math.sin(t * 1.4 + ph) * 0.004 + reachY;
-      a.arm.position.z = -1.1 + (moving ? Math.sin(bob + ph) * 0.02 : 0) + reachZ;
-      a.arm.rotation.x = -0.05 + (moving ? Math.sin(bob + ph) * 0.06 : 0) + reach * 0.4;
-    }
-  }
-  return { group: g, refresh, update, triggerReach, arms };
 }
 
 // ============================================================
@@ -858,17 +481,17 @@ export function createHistoryWall() {
 // Physical dealers and opponents in the hub
 // ============================================================
 const DEALER_LOOKS = {
-  rook: { coat: 0x2a1414, hat: 'hood', skin: 0xbc8a66, hair: 0x100c0a, female: false, mask: false, glasses: false },
-  vera: { coat: 0x541218, trousers: 0x161214, skin: 0xd0a07c, hair: 0x241511, female: true, hat: 'fedora' },
-  milo: { coat: 0x27402f, trousers: 0x1a1614, skin: 0xc4916d, hair: 0x3a2a1c, hat: 'cap' },
-  lola: { coat: 0x7c2d5a, skin: 0xe0b08a, hair: 0x2b1812, female: true, hat: 'none', dress: true },
-  cipher: { coat: 0x1c3a48, skin: 0xb78663, hair: 0x120f0e, glasses: true, hat: 'hood' },
-  mint: { coat: 0x364d24, skin: 0xd1a17e, hair: 0x2a1e15, hat: 'fedora' },
-  madame: { coat: 0x4a0f2f, skin: 0xdcb492, hair: 0xd8d0c4, female: true, hat: 'none', dress: true },
-  hex: { coat: 0x3a2654, skin: 0xcda27f, hair: 0x120e10, mask: true, hat: 'hood' },
-  tick: { coat: 0x4c3f18, skin: 0xc79a77, hair: 0x3a2f1c, glasses: true, hat: 'fedora' },
-  dealer: { coat: 0x280a0a, skin: 0xbd9070, hair: 0x0e0c0b, hat: 'hood', mask: true },
-  nurse: { coat: 0xd9ded8, trousers: 0xcbd2cc, skin: 0xd6aa87, hair: 0x2a1b13, female: true, hat: 'nurse', apron: true },
+  rook: { model: 'casualMan', coat: 0x2a1414, hat: 'hood', skin: 0xbc8a66, hair: 0x100c0a, female: false, mask: false, glasses: false },
+  vera: { model: 'businessWoman', coat: 0x541218, trousers: 0x161214, skin: 0xd0a07c, hair: 0x241511, female: true, hat: 'fedora' },
+  milo: { model: 'casualMan', coat: 0x27402f, trousers: 0x1a1614, skin: 0xc4916d, hair: 0x3a2a1c, hat: 'cap' },
+  lola: { model: 'businessWoman', coat: 0x7c2d5a, skin: 0xe0b08a, hair: 0x2b1812, female: true, hat: 'none', dress: true },
+  cipher: { model: 'businessMan', coat: 0x1c3a48, skin: 0xb78663, hair: 0x120f0e, glasses: true, hat: 'hood' },
+  mint: { model: 'businessMan', coat: 0x364d24, skin: 0xd1a17e, hair: 0x2a1e15, hat: 'fedora' },
+  madame: { model: 'businessWoman', coat: 0x4a0f2f, skin: 0xdcb492, hair: 0xd8d0c4, female: true, hat: 'none', dress: true },
+  hex: { model: 'casualMan', coat: 0x3a2654, skin: 0xcda27f, hair: 0x120e10, mask: true, hat: 'hood' },
+  tick: { model: 'businessMan', coat: 0x4c3f18, skin: 0xc79a77, hair: 0x3a2f1c, glasses: true, hat: 'fedora' },
+  dealer: { model: 'soldier', coat: 0x280a0a, skin: 0xbd9070, hair: 0x0e0c0b, hat: 'hood', mask: true },
+  nurse: { model: 'doctor', coat: 0xd9ded8, trousers: 0xcbd2cc, skin: 0xd6aa87, hair: 0x2a1b13, female: true, hat: 'nurse', apron: true },
 };
 
 const STATION_DEALER = {
@@ -946,6 +569,8 @@ export function buildDealers() {
           n.head.rotation.x = 0.34;
         }
       }
+      // Run the real human Idle clip, then blend the head look and reaction lean on top.
+      n.tick(dt, { moving: false });
     }
   }
   function react(station, sec = 1.4) {
@@ -957,7 +582,7 @@ export function buildDealers() {
 }
 
 export function buildCleaner() {
-  const npc = makeHuman({ coat: 0x5a5f58, trousers: 0x2a2d2b, skin: 0xb98964, hair: 0x1d1512, hat: 'cap', apron: true, accent: 0xc9c2b2, scale: 1.02 });
+  const npc = makeHuman({ model: 'worker', role: 'Cleaner', coat: 0x5a5f58, trousers: 0x2a2d2b, skin: 0xb98964, hair: 0x1d1512, hat: 'cap', apron: true, accent: 0xc9c2b2, scale: 1.02 });
   // Mop in the right hand.
   const woodM = std(0x4a3320, { roughness: 0.85 });
   const mop = new THREE.Group();
@@ -1000,7 +625,9 @@ export function updateRoomOpponent(npc, t, dt) {
   n.arms.r.elbow.rotation.x = -0.85 - wave * 0.25;
   n.arms.l.shoulder.rotation.x = 0.25 - wave * 0.18;
   n.arms.l.elbow.rotation.x = -0.75 + wave * 0.2;
-  void dt;
+  // Play the real Idle clip and add the shoulder lean, gesture swing and head turn on top.
+  n.torso.rotation.x = 0;
+  n.tick(dt || 0.016, { moving: false });
 }
 
 // Export labels so the hub hint can show what a remnant is.
