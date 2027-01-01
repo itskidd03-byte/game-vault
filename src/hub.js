@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { GAME_INFO, formatMoney, getSave } from './state.js';
 import { sfx } from './audio.js';
+import * as world from './world.js';
+import {
+  buildPlayerCharacter, buildViewArms, buildRemnantsGroup, createHistoryWall,
+  buildDealers, buildCleaner, applyCharacterState,
+} from './hubworld.js';
 
 const WALL_X = 20;
 const WALL_Z = 15;
@@ -284,7 +289,7 @@ function buildChessSet(group) {
   }
 }
 
-export function createHub({ canvas, audio, onStation, onVault }) {
+export function createHub({ canvas, audio, onStation, onVault, onWhisper }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.4));
   renderer.shadowMap.enabled = true;
@@ -299,8 +304,12 @@ export function createHub({ canvas, audio, onStation, onVault }) {
 
   const camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.08, 80);
   camera.rotation.order = 'YXZ';
-  const player = { x: 0, y: 1.66, z: 13.2, yaw: 0, pitch: -0.05, bob: 0, stepPhase: 0 };
+  const player = {
+    x: 0, y: 1.66, z: 13.2, yaw: 0, pitch: -0.05, bob: 0, stepPhase: 0,
+    moving: false, running: false, seatBlend: 0, reach: 0,
+  };
   camera.position.set(player.x, player.y, player.z);
+  scene.add(camera); // camera-mounted first-person arms need the camera in the scene graph
 
   // ---------------- Materials ----------------
   const floorTex = concreteTex('#5f5a54', 11);
@@ -1235,9 +1244,9 @@ export function createHub({ canvas, audio, onStation, onVault }) {
       box(scene, 0.05, 0.18, 0.1, brass, -6.0, 1.5, lz + 0.16);
     }
     staticBlockers.push({ x: -6.3, z: 13.3, r: 1.35 });
-    box(scene, 1.2, 1.2, 1.2, std(0x3a332a, { roughness: 0.9 }), 6.1, 0.6, 13.5, 0, 0.3, 0);
-    box(scene, 0.75, 0.75, 0.75, std(0x4a3220, { roughness: 0.9 }), 6.0, 1.6, 13.4, 0, -0.2, 0);
-    staticBlockers.push({ x: 6.05, z: 13.45, r: 1.0 });
+    box(scene, 1.2, 1.2, 1.2, std(0x3a332a, { roughness: 0.9 }), 6.1, 0.6, 7.1, 0, 0.3, 0);
+    box(scene, 0.75, 0.75, 0.75, std(0x4a3220, { roughness: 0.9 }), 6.0, 1.6, 7.0, 0, -0.2, 0);
+    staticBlockers.push({ x: 6.05, z: 7.05, r: 1.0 });
   }
 
   const labels = document.createElement('div');
@@ -1264,13 +1273,181 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     el.innerHTML = `<span>${id.toUpperCase()}</span><small>LOADING</small>`;
     el.addEventListener('click', (e) => {
       e.stopPropagation();
-      sfx.click();
-      if (id === 'vault') onVault();
-      else onStation(id);
+      beginStation(id);
     });
     labelsHost.appendChild(el);
     labelEls[id] = { el, pos: labelDefs[id].pos, text: '', sub: '' };
   }
+
+  // ================================================================
+  // Living casino: player body, first-person arms, dealers, history wall, remnants and cleaner
+  // ================================================================
+  const historyWall = createHistoryWall();
+  scene.add(historyWall.group);
+  const dealerSystem = buildDealers();
+  scene.add(dealerSystem.root);
+  const cleaner = buildCleaner();
+  scene.add(cleaner.group);
+  const playerRig = buildPlayerCharacter(getSave());
+  scene.add(playerRig.group);
+  const viewArms = buildViewArms(getSave());
+  camera.add(viewArms.group);
+  let aftermathGroup = null;
+  let activeRemnantCache = [];
+  let inspecting = false;
+  let seat = null;
+  let cleanerJob = null;
+  let cleanerCheck = 1.5;
+  let whisperT = 18;
+  const SEAT_LABELS = {
+    chess: 'CHESS TABLE', poker: 'POKER & ROULETTE', blackjack: 'BLACKJACK DEN', sniper: 'SNIPER RANGE',
+    expansion: 'UNDERGROUND WING', medical: 'MEDICAL BAY', vip: 'VIP LOUNGE', mind: 'THE MIND ROOM',
+    money: 'THE MONEY ROOM', events: 'TOURNAMENTS', vault: 'VAULT DOOR',
+  };
+  const hintEl = document.getElementById('hub-hint');
+  const rememberEl = document.getElementById('hub-remember');
+  const seatCurtain = document.getElementById('seat-curtain');
+  const seatCaption = document.getElementById('seat-caption');
+  const historyHintEl = document.getElementById('history-hint');
+
+  function updateRememberHud() {
+    if (!rememberEl) return;
+    const sum = world.worldSummary();
+    rememberEl.innerHTML = `<span>CASINO MEMORY · ${sum.active} REMNANTS · ${sum.cleaned} CLEANED</span><span class="${sum.cleanliness > 70 ? 'clean' : 'dirty'}">FLOOR ${sum.cleanliness}% CLEAN · HISTORY ${sum.history} ENTRIES</span>`;
+  }
+
+  function refreshWorld() {
+    const save = getSave();
+    playerRig.refresh(save);
+    viewArms.refresh(save);
+    if (aftermathGroup) scene.remove(aftermathGroup);
+    const list = world.remnantList();
+    activeRemnantCache = list.filter((r) => !r.cleaned);
+    aftermathGroup = buildRemnantsGroup(list);
+    scene.add(aftermathGroup);
+    historyWall.update(world.historyEntries());
+    updateRememberHud();
+  }
+
+  function setInspect(force) {
+    const next = typeof force === 'boolean' ? force : !inspecting;
+    if (next === inspecting) return inspecting;
+    inspecting = next;
+    document.body.classList.toggle('inspect-mode', inspecting);
+    if (!inspecting) player.pitch = -0.05;
+    return inspecting;
+  }
+
+  function standUp() {
+    seat = null;
+    player.seatBlend = 0;
+    seatCurtain?.classList.remove('on');
+    seatCaption?.classList.remove('on');
+  }
+
+  function beginStation(id) {
+    if (id === 'vault') { sfx.click(); toggleVault(); return; }
+    if (seat) return;
+    const st = stations[id];
+    if (!st) { onStation(id); return; }
+    sfx.click();
+    viewArms.triggerReach();
+    dealerSystem.react(id, 1.4);
+    if (inspecting) setInspect(false);
+    const dx = player.x - st.x;
+    const dz = player.z - st.z;
+    const d = Math.hypot(dx, dz) || 1;
+    const r = (st.radius || 1.8) + 0.35;
+    const tx = THREE.MathUtils.clamp(st.x + (dx / d) * r, -WALL_X + 1, WALL_X - 1);
+    const tz = THREE.MathUtils.clamp(st.z + (dz / d) * r, -WALL_Z + 1, WALL_Z - 1);
+    const fx = st.x - tx, fz = st.z - tz;
+    seat = { id, t: 0, tx, tz, targetYaw: Math.atan2(-fx, -fz), called: false, dur: 0.85 };
+    if (seatCurtain) seatCurtain.classList.add('on');
+    if (seatCaption) {
+      seatCaption.textContent = `SITTING AT ${SEAT_LABELS[id] || GAME_INFO[id]?.name || id.toUpperCase()}`;
+      seatCaption.classList.add('on');
+    }
+  }
+
+  function animateCleanerWalk(t) {
+    const n = cleaner.npc;
+    n.legs[0].rotation.x = Math.sin(t * 8) * 0.45;
+    n.legs[1].rotation.x = Math.sin(t * 8 + Math.PI) * 0.45;
+    n.arms.l.shoulder.rotation.x = 0.25 - Math.sin(t * 8) * 0.2;
+    n.torso.position.y = 1.02 + Math.abs(Math.sin(t * 8)) * 0.02;
+  }
+
+  function tryStartCleaner(now) {
+    if (!active || cleanerJob || inspecting) return;
+    const target = world.cleanerCanWork(now);
+    if (!target) return;
+    world.noteCleaner(now);
+    cleanerJob = { target, phase: 'walk', cleanT: 0 };
+    cleaner.group.visible = true;
+    cleaner.group.position.set(0, 0, 12.6);
+    cleaner.group.rotation.y = Math.PI;
+    onWhisper?.('A CLEANER COMES OUT OF THE DARK WITH A MOP. "ANOTHER ONE. I WILL GET IT."', 2800);
+  }
+
+  function updateCleaner(dt, t) {
+    if (!cleanerJob) return;
+    const job = cleanerJob;
+    const c = cleaner.group;
+    if (job.phase === 'walk') {
+      const dx = job.target.x - c.position.x;
+      const dz = job.target.z - c.position.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.85) {
+        job.phase = 'clean';
+        job.cleanT = 0;
+        onWhisper?.(`CLEANER: "${world.KIND_LABELS[job.target.kind] || 'MESS'}... THEY ALWAYS LEAVE SOMETHING."`, 2600);
+      } else {
+        const sp = 1.8;
+        c.position.x += (dx / d) * sp * dt;
+        c.position.z += (dz / d) * sp * dt;
+        c.rotation.y = Math.atan2(dx, dz);
+        animateCleanerWalk(t);
+      }
+    } else {
+      job.cleanT += dt;
+      const n = cleaner.npc;
+      n.torso.rotation.x = 0.32 + Math.sin(t * 7) * 0.08;
+      n.arms.r.shoulder.rotation.x = 0.72 + Math.sin(t * 7) * 0.42;
+      n.arms.r.elbow.rotation.x = -0.75 - Math.sin(t * 7) * 0.25;
+      n.arms.l.shoulder.rotation.x = 0.42 + Math.sin(t * 7 + 1) * 0.24;
+      n.head.rotation.x = 0.36;
+      if (job.cleanT > 3.4) {
+        world.markCleaned(job.target.id);
+        refreshWorld();
+        cleaner.group.visible = false;
+        cleanerJob = null;
+      }
+    }
+  }
+
+  function updateWhisper(dt) {
+    whisperT -= dt;
+    if (whisperT > 0 || !onWhisper || !active) return;
+    whisperT = 24 + Math.random() * 16;
+    const rem = activeRemnantCache.find((r) => Math.hypot(r.x - player.x, r.z - player.z) < 5.5);
+    if (rem) {
+      const lines = [
+        `A VOICE IN THE DARK: "${world.KIND_LABELS[rem.kind] || 'AFTERMATH'}... I REMEMBER WHO LEFT IT."`,
+        `A VOICE IN THE DARK: "THE VAULT KEEPS ITS RECEIPTS."`,
+        `A VOICE IN THE DARK: "THEY STILL HAVEN'T CLEANED OVER THERE."`,
+      ];
+      onWhisper(lines[Math.floor(Math.random() * lines.length)]);
+      return;
+    }
+    const near = dealerSystem.dealers.find((d) => Math.hypot(d.x - player.x, d.z - player.z) < 6.5);
+    if (near?.line) onWhisper(near.line.toUpperCase().slice(0, 150));
+  }
+
+  function refreshImmersion() {
+    refreshWorld();
+  }
+
+  refreshWorld();
 
   // ================================================================
   // State: built rooms
@@ -1307,6 +1484,7 @@ export function createHub({ canvas, audio, onStation, onVault }) {
       if (lamps[id]) lamps[id].group.visible = true;
     }
     spectators.forEach((s) => { s.npc.group.visible = true; });
+    refreshWorld();
   }
 
   function refreshLabels() {
@@ -1375,13 +1553,11 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     else if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.add('b');
     else if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.add('l');
     else if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.add('r');
+    else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.add('run');
+    else if (e.code === 'KeyV') { if (active) setInspect(); }
     else if (e.code === 'KeyE' || e.code === 'Enter') {
       const st = nearestStation();
-      if (st) {
-        sfx.click();
-        if (st === 'vault') toggleVault();
-        else onStation(st);
-      }
+      if (st) beginStation(st);
     }
   }
   function onKeyUp(e) {
@@ -1389,6 +1565,7 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     else if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.delete('b');
     else if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.delete('l');
     else if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.delete('r');
+    else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.delete('run');
   }
 
   const raycaster = new THREE.Raycaster();
@@ -1455,7 +1632,7 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     dragLook.y = e.clientY;
     moved += Math.abs(dx) + Math.abs(dy);
     player.yaw -= dx * 0.0036;
-    player.pitch = THREE.MathUtils.clamp(player.pitch - dy * 0.003, -1.15, 1.15);
+    if (!inspecting) player.pitch = THREE.MathUtils.clamp(player.pitch - dy * 0.003, -1.35, 1.15);
   }
   function onPointerUp(e) {
     if (!dragLook || dragLook.id !== e.pointerId) return;
@@ -1463,11 +1640,7 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     dragLook = null;
     if (wasClick) {
       const id = pickStation(e.clientX, e.clientY);
-      if (id) {
-        sfx.click();
-        if (id === 'vault') toggleVault();
-        else onStation(id);
-      }
+      if (id) beginStation(id);
     }
   }
 
@@ -1536,21 +1709,26 @@ export function createHub({ canvas, audio, onStation, onVault }) {
 
   function updatePlayer(dt) {
     let f = 0, s = 0;
-    if (keys.has('f')) f += 1;
-    if (keys.has('b')) f -= 1;
-    if (keys.has('l')) s -= 1;
-    if (keys.has('r')) s += 1;
-    f += -joy.y;
-    s += joy.x;
+    if (!seat) {
+      if (keys.has('f')) f += 1;
+      if (keys.has('b')) f -= 1;
+      if (keys.has('l')) s -= 1;
+      if (keys.has('r')) s += 1;
+      f += -joy.y;
+      s += joy.x;
+    }
     const len = Math.hypot(f, s);
-    const moving = len > 0.05;
+    const moving = len > 0.05 && !seat;
+    const running = moving && keys.has('run');
+    const legInj = getSave().injuries?.leg || 0;
+    player.moving = moving;
+    player.running = running;
     let cx = player.x;
     let cz = player.z;
     if (moving) {
       if (len > 1) { f /= len; s /= len; }
-      const legInj = getSave().injuries?.leg || 0;
       const moveFactor = Math.max(0.4, 1 - 0.18 * legInj);
-      const speed = 3.3 * moveFactor;
+      const speed = (running ? 5.4 : 3.3) * moveFactor;
       const sin = Math.sin(player.yaw);
       const cos = Math.cos(player.yaw);
       const nx = player.x + (-sin * f + cos * s) * speed * dt;
@@ -1587,12 +1765,14 @@ export function createHub({ canvas, audio, onStation, onVault }) {
           else if (canStand(cx, pz)) cz = pz;
         }
       }
-      player.stepPhase += dt * 7.8 * moveFactor;
-      player.bob += dt * 7.8 * moveFactor;
+      const gait = running ? 11.4 : 7.8;
+      player.stepPhase += dt * gait * moveFactor;
+      player.bob += dt * gait * moveFactor;
       const stepNow = Math.sin(player.stepPhase);
       if (stepNow < -0.92 && stepAccum <= 0) {
         sfx.step(Math.floor(player.stepPhase / Math.PI) % 2 === 0);
-        stepAccum = 0.2;
+        stepAccum = running ? 0.14 : 0.2;
+        if (running) sfx.step(Math.floor(player.stepPhase / Math.PI) % 2 === 1);
       }
       stepAccum -= dt;
     } else {
@@ -1600,10 +1780,28 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     }
     player.x = cx;
     player.z = cz;
-    const legHurt = (getSave().injuries?.leg || 0) > 0;
+    const legHurt = legInj > 0;
     const bobY = Math.abs(Math.sin(player.bob)) * (legHurt ? 0.045 : 0.035) + (legHurt ? Math.abs(Math.sin(player.bob * 0.5)) * 0.055 : 0);
-    camera.position.set(player.x, player.y + bobY, player.z);
-    camera.rotation.set(player.pitch, player.yaw, Math.sin(player.bob * 0.5) * (legHurt ? 0.028 : 0.006));
+
+    // Third-person body (legs and feet stay visible in first person).
+    playerRig.group.position.set(player.x, 0, player.z);
+    playerRig.group.rotation.y = player.yaw + Math.PI;
+    playerRig.update(dt, { moving, running, inspect: inspecting, legInj, phase: player.stepPhase, t: clockT });
+    // Camera-mounted first-person arms.
+    viewArms.group.visible = !inspecting;
+    viewArms.update(dt, { t: clockT, bob: player.bob, moving, running });
+
+    if (inspecting) {
+      const dist = 3.45;
+      const bx = THREE.MathUtils.clamp(player.x + Math.sin(player.yaw) * dist, -WALL_X + 0.5, WALL_X - 0.5);
+      const bz = THREE.MathUtils.clamp(player.z + Math.cos(player.yaw) * dist, -WALL_Z + 0.5, WALL_Z - 0.5);
+      camera.position.set(bx, 2.15 + Math.sin(clockT * 0.8) * 0.02, bz);
+      camera.lookAt(player.x, 1.08, player.z);
+    } else {
+      const seatOff = player.seatBlend * 0.52;
+      camera.position.set(player.x, player.y + bobY - seatOff, player.z);
+      camera.rotation.set(player.pitch, player.yaw, Math.sin(player.bob * 0.5) * (legHurt ? 0.028 : 0.006));
+    }
   }
 
   function segCrossesRect(px, pz, qx, qz, w) {
@@ -1667,10 +1865,27 @@ export function createHub({ canvas, audio, onStation, onVault }) {
         g.npc.group.rotation.y = Math.atan2(dx, dz);
         g.npc.group.position.y = Math.abs(Math.sin(t * 6 + g.idx)) * 0.03;
       }
+      // Guards glance toward the player when close.
+      const pdx = player.x - g.npc.group.position.x;
+      const pdz = player.z - g.npc.group.position.z;
+      const pd = Math.hypot(pdx, pdz);
+      const targetHead = pd < 7 ? Math.max(-0.7, Math.min(0.7, Math.atan2(pdx, pdz) - g.npc.group.rotation.y)) : Math.sin(t * 0.4 + g.idx) * 0.25;
+      g.npc.head.rotation.y += (targetHead - g.npc.head.rotation.y) * Math.min(1, dt * 3);
     }
-    // Spectators sit and bob
+    // Spectators sit and react to nearby aftermath, otherwise watch the room.
     for (const s of spectators) {
-      if (s.npc.group.visible) {
+      if (!s.npc.group.visible) continue;
+      let rem = null, rd = 4.5;
+      for (const r of activeRemnantCache) {
+        const dd = Math.hypot(r.x - s.npc.group.position.x, r.z - s.npc.group.position.z);
+        if (dd < rd) { rd = dd; rem = r; }
+      }
+      if (rem) {
+        const ang = Math.atan2(rem.x - s.npc.group.position.x, rem.z - s.npc.group.position.z) - s.npc.group.rotation.y;
+        s.npc.head.rotation.y += (Math.max(-0.8, Math.min(0.8, ang)) - s.npc.head.rotation.y) * Math.min(1, dt * 2.2);
+        s.npc.head.rotation.x = 0.26;
+      } else {
+        s.npc.head.rotation.x = 0;
         s.npc.head.rotation.y = Math.sin(t * 0.5 + s.spot.z) * 0.4;
         s.npc.head.position.y += Math.sin(t * 1.4 + s.spot.z) * 0.0006;
       }
@@ -1712,7 +1927,38 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     doorGroup.position.z = 0.35 - slide * 0.32;
     tunnelLight.intensity = slide * 220;
     tunnel.material.opacity = 1;
-    // Build pads: built rooms pulse lamp
+    // Seating transition before a game opens.
+    if (seat) {
+      seat.t = Math.min(1, seat.t + dt / seat.dur);
+      const ease = seat.t < 0.5 ? 2 * seat.t * seat.t : 1 - Math.pow(-2 * seat.t + 2, 2) / 2;
+      player.x += (seat.tx - player.x) * Math.min(1, dt * 4.2);
+      player.z += (seat.tz - player.z) * Math.min(1, dt * 4.2);
+      let diff = seat.targetYaw - player.yaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      player.yaw += diff * Math.min(1, dt * 4.5);
+      player.seatBlend = ease;
+      player.reach = Math.max(player.reach, 1 - seat.t);
+      if (seat.t >= 0.66 && !seat.called) { seat.called = true; onStation(seat.id); }
+    }
+    // Living casino: dealers work the tables, cleaner works, NPCs react to remnants.
+    let nearestRem = null, nrd = 6.5;
+    for (const r of activeRemnantCache) {
+      const dd = Math.hypot(r.x - player.x, r.z - player.z);
+      if (dd < nrd) { nrd = dd; nearestRem = r; }
+    }
+    dealerSystem.update(dt, t, player, nearestRem);
+    updateCleaner(dt, t);
+    cleanerCheck -= dt;
+    if (cleanerCheck <= 0) { cleanerCheck = 2; tryStartCleaner(Date.now()); }
+    updateWhisper(dt);
+    if (historyHintEl) {
+      const hx = 6.76 - player.x, hz = 12.8 - player.z;
+      const hd = Math.hypot(hx, hz);
+      const dirx = -Math.sin(player.yaw), dirz = -Math.cos(player.yaw);
+      const facing = hd > 0.1 && (hx * dirx + hz * dirz) / hd > 0.05;
+      historyHintEl.classList.toggle('on', hd < 5 && facing && !seat);
+    }
     // Camera and labels
     updatePlayer(dt);
     updateLabels();
@@ -1721,10 +1967,13 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     if (hintTimer <= 0 && active) {
       hintTimer = 0.2;
       const near = nearestStation();
-      const hint = document.getElementById('hub-hint');
-      if (near === 'vault') hint.textContent = 'VAULT DOOR — click it or press E to open / close';
-      else if (near) hint.textContent = `Press E or click: ${({ chess: 'CHESS TABLE', poker: 'POKER & ROULETTE', blackjack: 'BLACKJACK DEN', sniper: 'SNIPER RANGE', mind: 'THE MIND ROOM', money: 'THE MONEY ROOM', events: 'TOURNAMENTS', expansion: 'UNDERGROUND WING', medical: 'MEDICAL BAY', vip: 'VIP LOUNGE' }[near]) || GAME_INFO[near]?.name || near}`;
-      else hint.textContent = 'Explore the basement vaults — WASD / drag to walk, click a table or press E near it';
+      if (hintEl) {
+        if (seat) hintEl.textContent = 'SITTING DOWN…';
+        else if (inspecting) hintEl.textContent = 'INSPECTION MODE — drag to turn the character · WASD to walk · V to return';
+        else if (near === 'vault') hintEl.textContent = 'VAULT DOOR — click it or press E to open / close';
+        else if (near) hintEl.textContent = `Press E to sit down: ${SEAT_LABELS[near] || GAME_INFO[near]?.name || near}`;
+        else hintEl.textContent = 'Explore the basement — WASD walk · SHIFT run · drag to look · V inspect body · E sit at a table';
+      }
     }
   }
 
@@ -1740,6 +1989,9 @@ export function createHub({ canvas, audio, onStation, onVault }) {
 
   function enter() {
     active = true;
+    standUp();
+    if (inspecting) setInspect(false);
+    refreshWorld();
     resize();
     last = performance.now();
     raf = requestAnimationFrame(loop);
@@ -1754,6 +2006,7 @@ export function createHub({ canvas, audio, onStation, onVault }) {
   function leave() {
     active = false;
     cancelAnimationFrame(raf);
+    standUp();
   }
 
   // initial setup
@@ -1773,5 +2026,11 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     camera,
     renderer,
     player,
+    toggleInspect: () => setInspect(),
+    isInspecting: () => inspecting,
+    standUp,
+    refreshImmersion,
+    refreshWorld,
+    reactAt: (station, sec) => dealerSystem.react(station, sec),
   };
 }

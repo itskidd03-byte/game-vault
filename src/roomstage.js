@@ -4,6 +4,7 @@ import { getSave } from './state.js';
 import { themeFor } from './roomthemes.js';
 import { createKit } from './roomprops.js';
 import { buildRoomModel } from './roommodels.js';
+import { buildRoomOpponent, updateRoomOpponent, buildViewArms } from './hubworld.js';
 
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 const rgba = (n, a) => `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
@@ -258,6 +259,16 @@ export function attachRoomStage(stage, gameId) {
   const coinColor = COIN_COLORS[save?.exp2?.coinDesign] || COIN_COLORS.classic;
   buildRoomModel(gameId, H, model, theme, { coinColor });
 
+  // A human opponent waits in every room, and the player's own hands sit in frame.
+  scene.add(camera);
+  const opponent = buildRoomOpponent(gameId, theme);
+  opponent.group.scale.setScalar(1.12);
+  scene.add(opponent.group);
+  const arms = buildViewArms(save || {});
+  arms.group.scale.setScalar(1.15);
+  arms.group.position.set(0, 0.3, 0);
+  camera.add(arms.group);
+
   let disposed = false, raf = 0, last = 0, t = 0, spin = 0, spinVel = 0, px = 0, py = 0;
   function resize() {
     if (disposed) return;
@@ -314,6 +325,8 @@ export function attachRoomStage(stage, gameId) {
     t += dt;
     if (document.hidden) return;
     for (const fn of H.anims) fn(t, dt);
+    updateRoomOpponent(opponent, t, dt);
+    arms.update(dt, { t, bob: t, moving: false });
     spin += spinVel * dt;
     spinVel *= Math.pow(0.08, dt);
     model.rotation.y = Math.sin(t * 0.22) * 0.055 + spin;

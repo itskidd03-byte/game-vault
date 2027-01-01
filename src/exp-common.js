@@ -4,6 +4,7 @@ import * as state from './state.js';
 import { effects, applyRandomConsequence, applyElimination, consequenceHtml, blurSeconds } from './consequences.js';
 import { gamblerFor, gamblerBadgeHtml, memoryLine, recordMeeting } from './gamblers.js';
 import { attachRoomStage } from './roomstage.js';
+import { playConsequence } from './consequence-theater.js';
 
 export { effects, consequenceHtml, state };
 
@@ -102,9 +103,14 @@ export function intro(stage, ui, { gameId, text, diffs, initialDiff, onDiff, onS
 }
 
 // Result overlay. Applies no consequence itself; pass `consequence` or `eliminated`.
-export function result(stage, ui, { gameId, won, heading, text, payout = 0, consequence = null, eliminated = false, onAgain, extraHtml = '' }) {
+// On a loss the in-world consequence sequence plays first, then the result card.
+export async function result(stage, ui, { gameId, won, heading, text, payout = 0, consequence = null, eliminated = false, onAgain, extraHtml = '' }) {
   const g = ui.gambler;
   recordMeeting(g.id, won, gameId);
+  if (!won) {
+    ui.hideOverlay?.();
+    await playConsequence(stage, gameId, consequence || { label: 'THE HOUSE COLLECTS' }, { eliminated });
+  }
   ui.showOverlay(`
     <div class="xcard xresult ${won ? 'win' : 'lose'}">
       <div class="kicker">${won ? 'VICTORY' : 'DEFEAT'} · ${state.GAME_INFO[gameId].name}</div>

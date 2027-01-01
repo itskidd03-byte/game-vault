@@ -171,6 +171,9 @@ function freshSave() {
     memory: {},
     vip: { cosmetics: [], equipped: 'none', championships: 0 },
     exp2: freshExp2(),
+    aftermath: { remnants: [], cleanedCount: 0, lastClean: 0, cleanliness: 100 },
+    history: [],
+    playerTrauma: { hits: 0, scars: 0 },
   };
 }
 
@@ -196,6 +199,15 @@ function load() {
     const vip = { ...base.vip, ...(data.vip || {}) };
     vip.cosmetics = Array.isArray(vip.cosmetics) ? vip.cosmetics : [];
     vip.championships = Number(vip.championships) || 0;
+    const am = data.aftermath && typeof data.aftermath === 'object' ? data.aftermath : {};
+    const aftermath = {
+      remnants: Array.isArray(am.remnants) ? am.remnants.filter((r) => r && typeof r.kind === 'string' && typeof r.id === 'string').slice(0, 90) : [],
+      cleanedCount: Math.max(0, Number(am.cleanedCount) || 0),
+      lastClean: Math.max(0, Number(am.lastClean) || 0),
+      cleanliness: Math.max(0, Math.min(100, Number.isFinite(am.cleanliness) ? am.cleanliness : 100)),
+    };
+    const history = Array.isArray(data.history) ? data.history.filter((h) => h && typeof h === 'object').slice(0, 30) : [];
+    const playerTrauma = { hits: Math.max(0, Number(data.playerTrauma?.hits) || 0), scars: Math.max(0, Number(data.playerTrauma?.scars) || 0) };
     const eb = freshExp2();
     const e2 = data.exp2 || {};
     const exp2 = {
@@ -220,9 +232,13 @@ function load() {
       ledger: Array.isArray(data.ledger) ? data.ledger.slice(0, 16) : [],
       injuries,
       health: Math.max(0, Math.min(100, Number.isFinite(data.health) ? data.health : 100)),
+      fingersLost: Math.max(0, Math.min(5, Number(data.fingersLost) || 0)),
       memory,
       vip,
       exp2,
+      aftermath,
+      history,
+      playerTrauma,
     };
   } catch {
     return freshSave();
@@ -288,7 +304,6 @@ export function recordResult(game, win, amount = 0) {
     st.earned += Math.max(0, Math.round(amount));
     save.money += Math.max(0, Math.round(amount));
     addLedger({ game, text: `${GAME_INFO[game]?.name || game} — WIN`, amount: Math.round(amount) });
-    if (game === 'blackjack') save.fingersLost = 0;
     if (game === 'house') { save.exp2.houseWins = (save.exp2.houseWins || 0) + 1; save.exp2.tables = save.exp2.tables || []; }
   } else {
     st.losses += 1;
@@ -346,8 +361,21 @@ export function addInjury(type, amount = 1) {
 
 export function damageHealth(amount) {
   save.health = Math.max(0, Math.min(save.maxHealth, save.health - Math.round(amount)));
+  save.playerTrauma = save.playerTrauma || { hits: 0, scars: 0 };
+  save.playerTrauma.hits = (save.playerTrauma.hits || 0) + 1;
   persist();
   return save.health;
+}
+
+// Blackjack finger loss is permanent until the Medical Bay treats the player.
+export function loseFinger(amount = 1) {
+  save.fingersLost = Math.max(0, Math.min(5, (save.fingersLost || 0) + Math.round(amount)));
+  save.injuries.hand = Math.max(0, Math.min(3, (save.injuries.hand || 0) + 1));
+  save.money = Math.max(0, save.money);
+  save.ledger.unshift({ game: 'injury', text: 'Lost a finger at the Blackjack Den', amount: 0, t: Date.now() });
+  save.ledger = save.ledger.slice(0, 16);
+  persist();
+  return save.fingersLost;
 }
 
 export function restoreHealth(amount) {
@@ -362,6 +390,7 @@ export function healAll(cost = 0) {
   save.injuries = { hand: 0, arm: 0, leg: 0, head: 0 };
   save.health = save.maxHealth;
   save.fingersLost = 0;
+  save.playerTrauma = { hits: 0, scars: 0 };
   addLedger({ game: 'cash', text: 'Medical bay treatment', amount: -cost });
   persist();
   return true;

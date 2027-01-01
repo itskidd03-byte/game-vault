@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0b0505" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23420c0c'/%3E%3Ctext x='32' y='42' font-size='28' font-family='Arial' font-weight='900' text-anchor='middle' fill='%23e7b85e'%3EGV%3C/text%3E%3C/svg%3E" />
     <title>Game Vault: Vicious Consequences</title>
-    <meta name="description" content="A dark underground gambling vault with nine walkable rooms, each game room with its own themed 3D set and animated 3D model. Every game is free to play with an optional wager. Start with $50. Fictional casino consequences." />
+    <meta name="description" content="A first-person 3D horror gambling simulator inside a living underground casino. Sit at real tables against human-looking opponents, watch consequences happen in the world, and leave permanent blood, debris and names on the vault walls. Every game is free to play with an optional wager." />
   </head>
   <body>
     <div id="app">
@@ -29,6 +29,7 @@
             <div class="hub-actions">
               <button class="btn-outline" id="btn-games" type="button">GAMES</button>
               <button class="btn-outline" id="btn-vault" type="button">VAULT DOOR</button>
+              <button class="btn-outline" id="btn-inspect" type="button">INSPECT</button>
               <button class="btn-outline" id="btn-sound" type="button">SOUND ON</button>
             </div>
           </div>
@@ -38,6 +39,10 @@
             <div class="crosshair-dot"></div>
           </div>
         </div>
+        <div class="seat-curtain" id="seat-curtain"></div>
+        <div class="seat-caption" id="seat-caption"></div>
+        <div class="history-hint" id="history-hint">HISTORY WALL — THE VAULT REMEMBERS EVERY GAMBLER</div>
+        <div class="hub-remember" id="hub-remember"></div>
       </div>
 
       <!-- Start screen -->
@@ -47,11 +52,8 @@
           <h1>GAME<span>VAULT</span></h1>
           <div class="tagline">VICIOUS CONSEQUENCES</div>
           <p class="start-copy">
-            Nine connected vault rooms are open. Every game is free to play: the poker room, blackjack den and sniper
-            range, all 14 Underground Wing rooms, the 15 Mind Room puzzles, the 15 Money Room coin games, the VIP
-            Championship, six free tournaments and THE HOUSE. You start with $50. Before any table you can add an
-            optional wager: win and take your stake back plus the same amount again, lose and the stake is gone.
-            Every game room has its own themed 3D set and animated 3D model. Walk the basement and step up to any table. Every opponent remembers your name.
+            You are inside a living underground casino. Walk the basement in first person with visible arms, hands and feet. Sit down at real 3D tables across from human-looking dealers and gamblers. Every game is free to play: poker, blackjack, sniper range, 14 Underground Wing rooms, 15 Mind Room puzzles, 15 Money Room coin games, the VIP Championship, six tournaments and THE HOUSE. You start with $50, with an optional wager before any table.
+            Every loss has its own in-world consequence: fingers taken, revolver chambers, bullets, broken glass, fights and more. Your altered hands stay changed. Blood, debris, dropped shoes and bodies stay where they fall, dealers and guards react, and a cleaner only sometimes clears the mess. Find the history wall in the entrance hallway. Press V or INSPECT to see your injuries and clothes from outside.
           </p>
           <div class="start-warn">Fictional casino consequences only. No real weapons, no real harm.</div>
           <button id="btn-enter" class="btn-primary big" type="button">ENTER THE VAULT</button>
@@ -104,6 +106,7 @@
           <div class="wallet-chip"><span class="wallet-label">CASH</span><span id="game-money">$50</span></div>
         </div>
         <div id="game-stage"></div>
+        <div id="game-arms" class="fp-arms-host" aria-hidden="true"></div>
       </div>
 
       <div id="toast"></div>

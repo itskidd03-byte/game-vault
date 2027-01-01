@@ -1,5 +1,8 @@
 // Twenty-One: blackjack vs an animated dealer. Every losing hand costs a finger (fictional).
 import { sfx } from './audio.js';
+import * as state from './state.js';
+import * as world from './world.js';
+import { playConsequence } from './consequence-theater.js';
 
 const SUITS = ['s', 'h', 'd', 'c'];
 const RANKS = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
@@ -112,7 +115,7 @@ function handSvg() {
 
 export function mountBlackjack(stage, ctx) {
   let shoe = makeShoe();
-  let fingersLost = 0;
+  let fingersLost = Math.min(MAX_FINGERS, state.getSave().fingersLost || 0);
   let player = [];
   let dealer = [];
   let playerDone = false;
@@ -235,6 +238,12 @@ export function mountBlackjack(stage, ctx) {
 
   function startRound() {
     if (matchOver) return;
+    if (fingersLost >= MAX_FINGERS) {
+      showActions(false);
+      msg.innerHTML = '<b>NO FINGERS LEFT.</b> The dealer will not deal to you. Visit the Medical Bay.';
+      endMatch(false, 'Five fingers gone. The table is closed to you.');
+      return;
+    }
     clearTimers();
     busy = true;
     roundOver = false;
@@ -391,6 +400,9 @@ export function mountBlackjack(stage, ctx) {
     busy = true;
     showActions(false);
     fingersLost = Math.min(MAX_FINGERS, fingersLost + 1);
+    state.loseFinger(1);
+    const consequence = { label: 'FINGER TAKEN', color: '#ff7a5a', effect: 'Reduced interaction speed' };
+    world.recordConsequence('blackjack', { type: 'hand', ...consequence });
     updateHand();
     sfx.cut();
     const svg = el('bj-hand');
@@ -403,15 +415,16 @@ export function mountBlackjack(stage, ctx) {
     const fl = document.getElementById('flash');
     if (fl) { fl.classList.add('on'); later(() => fl.classList.remove('on'), 180); }
     msg.innerHTML = `<b>${reason}</b> One finger for the house.`;
-    if (fingersLost >= MAX_FINGERS) {
-      later(() => endMatch(false, 'Five fingers gone. The table is closed to you.'), 1900);
-    } else {
-      later(() => {
-        if (matchOver) return;
+    const seq = playConsequence(stage, 'blackjack', consequence, { autoMs: 2300 });
+    seq.then(() => {
+      if (!stage.isConnected || matchOver) return;
+      if (fingersLost >= MAX_FINGERS) {
+        endMatch(false, 'Five fingers gone. The table is closed to you.');
+      } else {
         msg.textContent = 'DEALING NEXT HAND…';
         startRound();
-      }, 2300);
-    }
+      }
+    });
   }
 
   function endMatch(won, detail) {
@@ -429,13 +442,14 @@ export function mountBlackjack(stage, ctx) {
         <p>${detail}</p>
         <div class="result-payout">${won ? `+$${PAYOUT} EARNED` : 'NO PAYOUT'}</div>
         <div class="mg-actions">
-          <button class="btn-primary" id="bj-again" type="button">PLAY AGAIN</button>
+          ${fingersLost >= MAX_FINGERS ? '<div class="mg-small">NO FINGERS LEFT — VISIT THE MEDICAL BAY TO HEAL.</div>' : '<button class="btn-primary" id="bj-again" type="button">PLAY AGAIN</button>'}
           <button class="btn-outline" id="bj-leave2" type="button">BACK TO VAULT</button>
         </div>
       </div>
     `;
     stage.appendChild(box);
-    box.querySelector('#bj-again').onclick = () => { box.remove(); newMatch(); };
+    const again = box.querySelector('#bj-again');
+    if (again) again.onclick = () => { box.remove(); newMatch(); };
     box.querySelector('#bj-leave2').onclick = () => ctx.exit();
   }
 
@@ -443,9 +457,12 @@ export function mountBlackjack(stage, ctx) {
     clearTimers();
     matchOver = false;
     roundOver = false;
-    fingersLost = 0;
     shoe = makeShoe();
     updateHand();
+    if (fingersLost >= MAX_FINGERS) {
+      endMatch(false, 'Five fingers gone. The table is closed to you.');
+      return;
+    }
     startRound();
   }
 

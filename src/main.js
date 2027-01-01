@@ -2,7 +2,10 @@ import './style.css';
 import './expansion.css';
 import './exp2.css';
 import './roomstage.css';
+import './immersion.css';
 import { attachRoomStage, cleanupRoomStage } from './roomstage.js';
+import * as world from './world.js';
+import { armsHtml } from './fp-arms.js';
 import * as state from './state.js';
 import {
   GAME_INFO, ORDER, EXPANSION_ORDER, ALL_GAMES, COSMETICS, VIP_WINS_REQUIRED,
@@ -80,6 +83,8 @@ const els = {
   career: $('career'),
   toast: $('toast'),
   flash: $('flash'),
+  inspect: $('btn-inspect'),
+  gameArms: $('game-arms'),
 };
 
 let hub = null;
@@ -137,6 +142,20 @@ function syncHubTags() {
   els.hubTags.innerHTML = tags.join('');
 }
 
+function syncGameArms() {
+  if (!els.gameArms) return;
+  const hidden = currentGame === 'executionchess' || currentGame === 'sniper';
+  els.gameArms.classList.toggle('hidden', hidden);
+  if (!hidden) els.gameArms.innerHTML = armsHtml(state.getSave());
+}
+
+function syncInspect() {
+  if (!els.inspect) return;
+  const on = Boolean(hub?.isInspecting?.());
+  els.inspect.textContent = on ? 'FIRST PERSON' : 'INSPECT';
+  els.inspect.classList.toggle('active', on);
+}
+
 function syncAll() {
   const save = state.getSave();
   document.body.dataset.table = save.exp2?.table || 'standard';
@@ -148,7 +167,10 @@ function syncAll() {
     hub.setBuilt(save.built);
     hub.refreshLabels(save.built, save.money);
     hub.refreshBoard(topWinners(5));
+    hub.refreshImmersion?.();
   }
+  syncGameArms();
+  syncInspect();
   renderCards();
   renderLeaderboard();
   renderCareer();
@@ -159,6 +181,7 @@ hub = createHub({
   audio,
   onStation: (id) => onStation(id),
   onVault: () => hub.toggleVault(),
+  onWhisper: (text, ms = 2600) => toast(text, ms),
 });
 hub.setVaultListener((open) => {
   if (open) {
@@ -550,6 +573,8 @@ function openSelect(highlightId = null, tab = null) {
 function closeSelect() {
   selectHighlight = null;
   els.select.classList.add('hidden');
+  hub?.standUp?.();
+  syncInspect();
 }
 
 function tryBuild(id) {
@@ -587,6 +612,13 @@ function onStation(id) {
 }
 
 $('btn-games').addEventListener('click', () => { audio.sfx.click(); openSelect(); });
+$('btn-inspect')?.addEventListener('click', () => {
+  audio.sfx.click();
+  if (inGame) return;
+  hub.toggleInspect?.();
+  syncInspect();
+  toast(hub.isInspecting?.() ? 'INSPECTION MODE — CHECK YOUR INJURIES AND CLOTHES. PRESS V OR INSPECT TO RETURN.' : 'FIRST-PERSON VIEW RESTORED.', 2200);
+});
 $('btn-vault').addEventListener('click', () => { audio.unlock(); hub.toggleVault(); });
 $('btn-sound').addEventListener('click', () => {
   audio.unlock();
@@ -707,6 +739,7 @@ function launchGame(id, stake) {
   els.overlay.classList.remove('hidden');
   els.gameTitle.textContent = GAME_INFO[id].title;
   els.stage.innerHTML = '';
+  syncGameArms();
   syncAll();
   const ctx = {
     audio,
@@ -735,6 +768,8 @@ function launchGame(id, stake) {
         profit = amount;
       } else {
         state.recordResult(game, win, amount);
+        world.recordHistory(game, win, { amount });
+        hub.reactAt?.(world.stationForGame(game), win ? 0.4 : 1.6);
         if (wager.armed && wager.stake > 0) {
           const stake = wager.stake;
           wager.armed = false;
@@ -782,6 +817,7 @@ function openGame(id) {
   els.stage.innerHTML = '';
   wager = { stake: 0, armed: false };
   syncWallet();
+  syncGameArms();
   renderWagerScreen(id);
 }
 
@@ -804,8 +840,9 @@ function exitGame() {
   els.overlay.classList.add('hidden');
   els.stage.innerHTML = '';
   els.labels.classList.remove('hidden');
-  syncAll();
   hub.enter();
+  syncInspect();
+  syncAll();
 }
 
 $('btn-game-back').addEventListener('click', () => exitGame());

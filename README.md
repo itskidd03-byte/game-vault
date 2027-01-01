@@ -1,6 +1,8 @@
 # GAME VAULT: VICIOUS CONSEQUENCES
 
-A dark underground casino in 3D. You start with $50 in nine connected vault rooms. Every game room has its own themed 3D set, lighting and animated 3D model. Every game is free to play. Before any table you can add an optional wager: win and take your stake back plus the same amount again, lose and the stake is gone. Then descend into the Underground Wing: 14 harder rooms, one shared consequence engine, a medical bay and a VIP lounge.
+A first-person 3D horror gambling simulator inside a living underground casino. You start with $50 in nine connected vault rooms. You walk the basement as a real character with visible arms, hands, legs and feet. You sit at physical tables across from human-looking dealers and gamblers. Every game room has its own themed 3D set, lighting and animated 3D model. Every game is free to play. Before any table you can add an optional wager: win and take your stake back plus the same amount again, lose and the stake is gone. Then descend into the Underground Wing: 14 harder rooms, one shared consequence engine, a medical bay and a VIP lounge.
+
+The casino remembers. Every loss has its own in-world consequence sequence. Lost fingers change your actual hand model and stay lost. Blood, severed fingers, dropped shoes, bullet holes, broken props, cards, chips, dice and covered bodies remain as real 3D objects in the hub. NPCs look at them and react, a cleaner sometimes clears a spot and leaves a faint trace, and the history wall in the entrance hallway keeps a portrait of every gambler, including you.
 
 Fictional casino consequences only. No real weapons, no real harm. Every injury and elimination is a stylized video-game effect.
 
@@ -9,11 +11,24 @@ Fictional casino consequences only. No real weapons, no real harm. Every injury 
 Open the live game: https://itskidd03-byte.github.io/game-vault/
 
 1. Click **ENTER THE VAULT**.
-2. Walk to any table or click a floating label. Every table is open and free to play.
-3. On the wager screen, pick **FREE PLAY** or stake an optional wager ($5, $10, $25, $50 or all your cash). A win returns the stake and adds the same amount again. A loss keeps the stake. Leaving early refunds an unsettled stake.
-4. Open **GAMES** for seven tabs: **THE VAULT**, **UNDERGROUND · 14 GAMES**, **MIND ROOM · 15**, **MONEY ROOM · 15**, **TOURNAMENTS + HOUSE**, **VIP LOUNGE** and **MEDICAL BAY**. The 3D hub is a walkable basement with nine connected vault rooms: Entrance Vault, Central Hall, North Vault, Mind Room, Money Room, Underground Wing, Sniper Range, Medical Bay and VIP Lounge. Walk through the open doorways and interact with the table in each room; every table opens its game or that room's game board.
-5. In **Execution Chess**, click your soldier and then a green square. When the move captures a piece, the view switches to first person: aim at the target and click or press **FIRE** to win the capture.
-6. Every room opens with its own 3D showcase: a themed room set, animated 3D model and room sign. Click or drag the model to spin it.
+2. Walk in first person. Use **WASD** or arrows, hold **Shift** to run, drag to look, and press **E** near a table to sit down. Clicking a label or table also walks you in and sits you down. Press **V** or **INSPECT** to switch to third-person inspection of your body, injuries and clothes.
+3. Your hands are always visible. Lost fingers, bandages, blood and brass knuckles carry over between sessions. Visit the **MEDICAL BAY** or reset progress to heal.
+4. The **CASINO MEMORY** panel shows active remnants, cleaned spots, floor cleanliness and history entries.
+5. On the wager screen, pick **FREE PLAY** or stake an optional wager ($5, $10, $25, $50 or all your cash). A win returns the stake and adds the same amount again. A loss keeps the stake. Leaving early refunds an unsettled stake.
+6. Open **GAMES** for seven tabs: **THE VAULT**, **UNDERGROUND · 14 GAMES**, **MIND ROOM · 15**, **MONEY ROOM · 15**, **TOURNAMENTS + HOUSE**, **VIP LOUNGE** and **MEDICAL BAY**. The 3D hub is a walkable basement with nine connected vault rooms: Entrance Vault, Central Hall, North Vault, Mind Room, Money Room, Underground Wing, Sniper Range, Medical Bay and VIP Lounge. Walk through the open doorways and interact with the table in each room; every table opens its game or that room's game board.
+7. In **Execution Chess**, click your soldier and then a green square. When the move captures a piece, the view switches to first person: aim at the target and click or press **FIRE** to win the capture.
+8. Every room opens with its own 3D showcase: a themed room set, animated 3D model, a human opponent and your own first-person hands. Click or drag the model to spin it.
+
+## Living casino and persistent aftermath
+
+- **Character:** fully modeled low-poly human with walking, running, sitting, standing, looking, idle breathing and reactions. First-person camera with visible 3D arms and hands, plus legs and feet below. Third-person inspection mode shows the whole character.
+- **Tables:** approach a station, get the prompt, sit through a chair and camera transition, play with the dealer physically present, then stand up and return to the hub.
+- **Consequence engine:** every game has its own animated sequence (finger cleaver, revolver cylinder, gunshot, dice, fight, glass, hazard, iron wheel, coin, mind lock, velvet curtain, cards, house doors). Consequences play in the room on top of the game, with audio, camera shake and updated hands.
+- **Persistent remnants:** losses spawn real 3D objects in the hub near the table: severed fingers, blood pools and trails, dropped shoes, bullet holes, debris, bodies, broken chairs, cards, chips, dice, glass, coins and spilled bottles. They save between sessions. Blood and damage stay until the cleaner reaches them.
+- **NPCs:** dealers, gamblers, guards, spectators and a cleaner are full human models with faces, blinking, breathing, hand gestures, individual lines and reactions. Dealers work their tables and look at nearby remnants.
+- **Cleaner:** appears after old remnants have waited a while, walks to one piece of aftermath, mops it, and leaves a subtle trace. Cleaning does not wipe the whole room.
+- **History wall:** a large framed wall in the entrance hallway shows portraits, names, games, records and outcomes for previous gamblers and for you. Your picture is marked SURVIVOR, STILL BREATHING, MISSING or CLAIMED based on your run.
+- **Save data:** injuries, missing fingers, altered hand, trauma, remnants, cleanliness, history, NPC meetings, cash, progression and unlocks persist in localStorage.
 
 ## Base rooms
 

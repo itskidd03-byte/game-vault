@@ -1,6 +1,7 @@
 // Universal consequence engine: one injury/health model shared by every room.
 
 import * as state from './state.js';
+import * as world from './world.js';
 
 export const INJURIES = {
   hand: {
@@ -70,20 +71,24 @@ export function blurSeconds() {
   return (save.injuries?.head || 0) * 2;
 }
 
-export function applyInjury(type, amount = 1) {
-  if (type === 'health') return applyHealthLoss(amount * 15);
+export function applyInjury(type, amount = 1, game = '') {
+  if (type === 'health') return applyHealthLoss(amount * 15, game);
   state.addInjury(type, amount);
   const def = INJURIES[type];
   state.addMoney(0, '');
   pushLedger(type);
-  return { type, label: def.label, effect: def.effect, detail: def.detail, icon: def.icon, color: def.color, health: state.getSave().health };
+  const out = { type, label: def.label, effect: def.effect, detail: def.detail, icon: def.icon, color: def.color, health: state.getSave().health };
+  if (game) world.recordConsequence(game, out);
+  return out;
 }
 
-export function applyHealthLoss(amount = 20) {
+export function applyHealthLoss(amount = 20, game = '') {
   const save = state.getSave();
   state.damageHealth(amount);
   pushLedger('health');
-  return { type: 'health', label: `HEALTH LOSS −${amount}`, effect: INJURIES.health.effect, detail: INJURIES.health.detail, icon: INJURIES.health.icon, color: INJURIES.health.color, health: save.health };
+  const out = { type: 'health', label: `HEALTH LOSS −${amount}`, effect: INJURIES.health.effect, detail: INJURIES.health.detail, icon: INJURIES.health.icon, color: INJURIES.health.color, health: save.health };
+  if (game) world.recordConsequence(game, out);
+  return out;
 }
 
 function pushLedger(type) {
@@ -111,6 +116,7 @@ export function applyRandomConsequence(game = '', severity = 1) {
   out.effects = effectsNow;
   out.wiped = save.health <= 0;
   if (out.wiped) out.note = 'The medical bay will not let you leave like this.';
+  if (game) world.recordConsequence(game, out);
   return out;
 }
 
@@ -120,7 +126,7 @@ export function applyElimination(game = '') {
   const a = applyHealthLoss(25);
   const pick = ORDER[Math.floor(Math.random() * ORDER.length)];
   applyInjury(pick, 1);
-  return {
+  const out = {
     type: 'elimination',
     label: 'ELIMINATED',
     icon: '☠️',
@@ -132,6 +138,8 @@ export function applyElimination(game = '') {
     wiped: save.health <= 0,
     effects: effects(),
   };
+  if (game) world.recordConsequence(game, out);
+  return out;
 }
 
 export function summary() {

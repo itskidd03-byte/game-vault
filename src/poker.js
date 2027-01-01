@@ -1,6 +1,8 @@
 // Texas Hold'em vs AI gamblers. Every losing hand faces the six-chamber revolver (fictional).
 import { sfx } from './audio.js';
 import { recordMeeting, memoryLine } from './gamblers.js';
+import { applyElimination } from './consequences.js';
+import * as world from './world.js';
 
 const SUITS = ['s', 'h', 'd', 'c'];
 const RANK_TEXT = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
@@ -699,11 +701,15 @@ export function mountPoker(stage, ctx) {
         resultLine.textContent = 'YOU ARE ELIMINATED';
         sfx.lose();
         bubble = bubbleFor('bold');
+        applyElimination('poker');
+        const fl2 = document.getElementById('flash');
+        if (fl2) { fl2.classList.add('on'); setTimeout(() => fl2.classList.remove('on'), 260); }
         setTimeout(() => { closeRoulette(); endMatch(false, 'The vault keeps its cash.'); }, 2200);
       } else {
         text.textContent = `BANG. ${name}'s chair scrapes back. The gambler slumps out of sight.`;
         resultLine.textContent = `${name} ELIMINATED`;
         bubble = 'The seat is empty. Chips scatter across the felt.';
+        world.recordConsequence('poker', { type: 'elimination', label: 'GAMBLER ELIMINATED' });
         setTimeout(() => {
           closeRoulette();
           nextOpponent();
