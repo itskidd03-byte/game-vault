@@ -1,4 +1,8 @@
 import { EXP2_GAME_INFO, MIND_ORDER, MONEY_ORDER, TOURNEY_ORDER, EXP2_ORDER, HOUSE_ID, COIN_DESIGNS, TABLES, EXP2_ACHIEVEMENTS, DAILY_REWARD, TOURNAMENT_SEEDS } from './exp2-data.js';
+import {
+  ORDER, EXPANSION_ORDER, VAULTS, VAULT_BY_ID, GAME_TO_VAULT, freshTycoon,
+  vaultStatusOf, priceOfGame, sanitizeTycoon,
+} from './tycoon.js';
 
 // Persistent vault progress: cash, built rooms, career stats, hall of winners,
 // injuries, AI gambler memory and VIP unlocks.
@@ -107,13 +111,7 @@ Object.assign(GAME_INFO, EXP2_GAME_INFO);
 
 export { MIND_ORDER, MONEY_ORDER, TOURNEY_ORDER, EXP2_ORDER, HOUSE_ID, COIN_DESIGNS, TABLES, EXP2_ACHIEVEMENTS, DAILY_REWARD, TOURNAMENT_SEEDS };
 
-export const ORDER = ['chess', 'poker', 'blackjack', 'sniper'];
-
-export const EXPANSION_ORDER = [
-  'deathdice', 'roulettewheel', 'doubleornothing', 'fivecarddraw', 'wheelofmisfortune',
-  'armwrestling', 'liarsdice', 'executionchess', 'lastmanstanding', 'quickdraw',
-  'gauntlet', 'glasswalk', 'countdown', 'pit',
-];
+export { ORDER, EXPANSION_ORDER, VAULTS, VAULT_BY_ID, GAME_TO_VAULT };
 
 export const ALL_GAMES = [...ORDER, ...EXPANSION_ORDER, ...EXP2_ORDER, 'vipchampionship'];
 
@@ -158,6 +156,9 @@ export const START_MONEY = 50;
 
 function freshSave() {
   return {
+    mode: 'casino',
+    wallets: { casino: START_MONEY, tycoon: 0 },
+    tycoon: freshTycoon(),
     money: START_MONEY,
     built: { poker: true, blackjack: true, sniper: true },
     stats: blankStatsMap(),
@@ -225,9 +226,21 @@ function load() {
       tournamentsWon: Number(e2.tournamentsWon) || 0,
       dailyCompleted: Number(e2.dailyCompleted) || 0,
     };
+    const mode = data.mode === 'tycoon' ? 'tycoon' : 'casino';
+    const tycoon = sanitizeTycoon(data.tycoon, ALL_GAMES);
+    const cash = Number(data.wallets?.casino);
+    const tyCash = Number(data.wallets?.tycoon);
+    const wallets = {
+      casino: Math.max(0, Number.isFinite(cash) ? cash : (Number.isFinite(Number(data.money)) ? Number(data.money) : START_MONEY)),
+      tycoon: Math.max(0, Number.isFinite(tyCash) ? tyCash : 0),
+    };
     return {
       ...base,
       ...data,
+      mode,
+      wallets,
+      tycoon,
+      money: wallets[mode],
       built: { poker: true, blackjack: true, sniper: true },
       stats,
       ledger: Array.isArray(data.ledger) ? data.ledger.slice(0, 16) : [],
@@ -253,15 +266,101 @@ export function getSave() {
 
 export function persist() {
   try {
+    save.wallets = save.wallets || { casino: START_MONEY, tycoon: 0 };
+    save.wallets[save.mode === 'tycoon' ? 'tycoon' : 'casino'] = save.money;
     localStorage.setItem(KEY, JSON.stringify(save));
   } catch {
     /* storage may be blocked */
   }
 }
 
+// ----- Mode: full casino or tycoon progression -----
+export function isTycoon() {
+  return save.mode === 'tycoon';
+}
+
+export function setMode(mode) {
+  const next = mode === 'tycoon' ? 'tycoon' : 'casino';
+  if (save.mode === next) return save.money;
+  save.wallets = save.wallets || { casino: START_MONEY, tycoon: 0 };
+  save.wallets[save.mode === 'tycoon' ? 'tycoon' : 'casino'] = save.money;
+  save.mode = next;
+  save.money = save.wallets[next] ?? (next === 'tycoon' ? 0 : START_MONEY);
+  persist();
+  return save.money;
+}
+
+export function walletBalances() {
+  save.wallets = save.wallets || { casino: START_MONEY, tycoon: 0 };
+  save.wallets[save.mode === 'tycoon' ? 'tycoon' : 'casino'] = save.money;
+  return { casino: save.wallets.casino || 0, tycoon: save.wallets.tycoon || 0 };
+}
+
+export function vaultOwned(vaultId) {
+  return Boolean(save.tycoon?.vaults?.includes(vaultId));
+}
+
+export function vaultStatus(vaultId) {
+  return vaultStatusOf(save.tycoon, vaultId);
+}
+
+export function gamePriceOf(gameId) {
+  return priceOfGame(gameId);
+}
+
+export function vaultPriceOf(vaultId) {
+  return VAULT_BY_ID[vaultId]?.vaultPrice ?? 0;
+}
+
+export function tycoonSummary() {
+  const ownedGames = new Set(save.tycoon?.games || []);
+  return {
+    vaults: save.tycoon?.vaults?.length || 0,
+    totalVaults: VAULTS.length,
+    games: ALL_GAMES.filter((id) => ownedGames.has(id)).length,
+    totalGames: ALL_GAMES.length,
+    spent: save.tycoon?.spent || 0,
+  };
+}
+
+export function buyGame(gameId) {
+  if (!isTycoon()) return { ok: false, reason: 'mode' };
+  if (!GAME_INFO[gameId]) return { ok: false, reason: 'unknown' };
+  if (save.tycoon.games.includes(gameId)) return { ok: true, reason: 'owned', price: 0 };
+  const vaultId = GAME_TO_VAULT[gameId];
+  if (!save.tycoon.vaults.includes(vaultId)) return { ok: false, reason: 'vault' };
+  const price = priceOfGame(gameId);
+  if (save.money < price) return { ok: false, reason: 'cash', price, need: price - save.money };
+  save.money -= price;
+  save.tycoon.spent += price;
+  save.tycoon.games.push(gameId);
+  addLedger({ game: gameId, text: `Tycoon: bought ${GAME_INFO[gameId].name}`, amount: -price });
+  persist();
+  return { ok: true, price };
+}
+
+export function buyVault(vaultId) {
+  if (!isTycoon()) return { ok: false, reason: 'mode' };
+  const vault = VAULT_BY_ID[vaultId];
+  if (!vault) return { ok: false, reason: 'unknown' };
+  if (save.tycoon.vaults.includes(vaultId)) return { ok: true, reason: 'owned', price: 0 };
+  if (vaultStatusOf(save.tycoon, vaultId) !== 'available') return { ok: false, reason: 'locked' };
+  const price = vault.vaultPrice;
+  if (save.money < price) return { ok: false, reason: 'cash', price, need: price - save.money };
+  save.money -= price;
+  save.tycoon.spent += price;
+  save.tycoon.vaults.push(vaultId);
+  if (!save.tycoon.games.includes(vault.starter)) save.tycoon.games.push(vault.starter);
+  addLedger({ game: 'cash', text: `Tycoon: bought ${vault.name} (${GAME_INFO[vault.starter]?.name || vault.starter} added)`, amount: -price });
+  persist();
+  return { ok: true, price, starter: vault.starter };
+}
+
 export function isOpen(id) {
-  // Every game is free and open from the start.
-  return Boolean(GAME_INFO[id]);
+  if (!GAME_INFO[id]) return false;
+  // Full casino opens every game. Tycoon opens only bought games (poker at start).
+  if (!isTycoon()) return true;
+  return Boolean(save.tycoon?.games?.includes(id));
 }
 
 export function costOf() {
@@ -465,8 +564,11 @@ export function checkAutoCosmetics() {
 
 export function resetProgress() {
   const keepMute = save.muted;
+  const keepMode = save.mode === 'tycoon' ? 'tycoon' : 'casino';
   save = freshSave();
   save.muted = keepMute;
+  save.mode = keepMode;
+  save.money = save.wallets[keepMode];
   persist();
 }
 

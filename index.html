@@ -32,6 +32,7 @@
               <button class="btn-outline" id="btn-vault" type="button">VAULT DOOR</button>
               <button class="btn-outline" id="btn-inspect" type="button">INSPECT</button>
               <button class="btn-outline" id="btn-sound" type="button">SOUND ON</button>
+              <button class="btn-outline" id="btn-menu" type="button">MENU</button>
             </div>
           </div>
           <div class="hub-bottom">
@@ -54,12 +55,23 @@
           <h1>GAME<span>VAULT</span></h1>
           <div class="tagline">VICIOUS CONSEQUENCES</div>
           <p class="start-copy">
-            You are inside a living underground casino. Walk the basement in first person with visible arms, hands and feet. Sit down at real 3D tables across from human-looking dealers and gamblers. Every game is free to play: poker, blackjack, sniper range, 14 Underground Wing rooms, 15 Mind Room puzzles, 15 Money Room coin games, the VIP Championship, six tournaments and THE HOUSE. You start with $50, with an optional wager before any table.
-            Every loss has its own in-world consequence: fingers taken, revolver chambers, bullets, broken glass, fights and more. Your altered hands stay changed. Blood, debris, dropped shoes and bodies stay where they fall, dealers and guards react, and a cleaner only sometimes clears the mess. Find the history wall in the entrance hallway. Press V or INSPECT to see your injuries and clothes from outside.
-            Expansion 3: THE LIVING HOUSE adds an independent population of gamblers, dealers, security and staff who arrive, play, talk and leave on their own schedules. Open HOUSE to see the live floor, people, economy, story clues and achievements. Visit the Bar, Surveillance, Owner's Office and Maintenance rooms, take house loans, and watch the casino change while you are away.
+            Choose CASINO for the full casino. Every table, vault, tournament and THE HOUSE is open, and you start with $50.
+            Choose TYCOON to build the casino yourself. You start with poker only and $0. Earn cash at poker, buy the other tables, then buy the next vault. Every vault starts with one game open. Buy the rest to sell the next vault. Each vault and its games cost more.
+            Every loss has its own in-world consequence. Your altered hands stay changed, and the living house keeps moving.
           </p>
           <div class="start-warn">Fictional casino consequences only. No real weapons, no real harm.</div>
-          <button id="btn-enter" class="btn-primary big" type="button">ENTER THE VAULT</button>
+          <div class="start-modes">
+            <button id="btn-casino" class="mode-card primary" type="button">
+              <span class="mode-kicker">FULL ACCESS</span>
+              <b>CASINO</b>
+              <small>Open the full casino. All games and vaults are open. Start with $50.</small>
+            </button>
+            <button id="btn-tycoon" class="mode-card" type="button">
+              <span class="mode-kicker">BUILD YOUR EMPIRE</span>
+              <b>TYCOON</b>
+              <small>Start with poker only. Earn cash, buy games and vaults, then open the next vault.</small>
+            </button>
+          </div>
           <div class="start-save" id="start-save"></div>
         </div>
       </div>

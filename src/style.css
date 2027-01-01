@@ -126,6 +126,43 @@ body.is-touch .hub-hint { font-size: 10px; }
 .start-warn { font-size: 11px; color: var(--muted); border-top: 1px solid rgba(255, 255, 255, 0.08); border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding: 9px 0; margin-bottom: 20px; }
 .start-save { margin-top: 14px; font-size: 11px; color: var(--muted); letter-spacing: 0.08em; }
 
+/* Main menu mode cards: full casino or tycoon progression */
+.start-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 4px auto 0; max-width: 540px; }
+.mode-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left;
+  padding: 18px 18px 16px; border-radius: 16px; border: 1px solid var(--line);
+  background: rgba(18, 12, 12, 0.85); color: var(--text);
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.mode-card:hover { transform: translateY(-2px); border-color: rgba(217, 165, 76, 0.65); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45); }
+.mode-card:active { transform: scale(0.98); }
+.mode-card.primary { background: linear-gradient(170deg, rgba(90, 55, 16, 0.9), rgba(31, 19, 9, 0.95)); border-color: rgba(240, 207, 142, 0.65); }
+.mode-kicker { font-size: 9px; letter-spacing: 0.18em; color: var(--gold-soft); font-weight: 700; }
+.mode-card b { font-size: 26px; letter-spacing: 0.12em; line-height: 1; }
+.mode-card small { font-size: 11px; line-height: 1.5; color: #cfc3b4; }
+@media (max-width: 520px) {
+  .start-modes { grid-template-columns: 1fr; }
+  .mode-card { padding: 14px 16px; }
+}
+
+/* Tycoon vault panel and locked game cards */
+.tycoon-vault {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 16px 18px; margin-bottom: 14px; border-radius: 14px;
+  border: 1px solid rgba(217, 165, 76, 0.35); background: linear-gradient(140deg, rgba(44, 27, 12, 0.9), rgba(18, 12, 10, 0.92));
+}
+.tycoon-vault h3 { margin: 4px 0 6px; font-size: 18px; letter-spacing: 0.1em; }
+.tycoon-vault p { margin: 0; max-width: 560px; font-size: 12px; line-height: 1.5; color: #d8cbb8; }
+.tv-kicker { font-size: 9px; letter-spacing: 0.16em; color: var(--gold-soft); font-weight: 700; }
+.tv-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.tv-progress { font-size: 10px; letter-spacing: 0.1em; color: var(--muted); }
+.tycoon-vault.locked { border-color: rgba(255, 255, 255, 0.12); background: rgba(16, 12, 12, 0.9); opacity: 0.85; }
+.gcard.ty-locked { opacity: 0.78; border-color: rgba(255, 255, 255, 0.12); }
+.gcard.ty-locked h3 { color: #b9ac9c; }
+.ty-buy { background: linear-gradient(180deg, #6f4d1c, #3c2810) !important; border-color: rgba(217, 165, 76, 0.6) !important; color: #f0cf8e !important; }
+.sel-tab .tab-lock { display: block; font-size: 8px; letter-spacing: 0.08em; opacity: 0.8; }
+.hub-tags .htag.tycoon { background: rgba(217, 165, 76, 0.18); border-color: rgba(217, 165, 76, 0.55); color: var(--gold-soft); }
+
 .select-card { width: min(980px, 96vw); max-height: 94vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 22px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7); }
 .select-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .select-head h2 { margin: 0; font-size: 24px; letter-spacing: 0.08em; }

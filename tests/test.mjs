@@ -339,4 +339,67 @@ assert.ok(Object.keys(state.getSave().living).length > 0, 'save carries living s
 state.resetProgress();
 living.ensure();
 
+// ---------------- Tycoon mode: buy games and vaults sequentially ----------------
+const tycoon = await import('../src/tycoon.js');
+assert.equal(new Set(tycoon.VAULTS.flatMap((v) => v.games)).size, ALL_GAMES.length, 'every game is in exactly one vault');
+for (const id of ALL_GAMES) assert.ok(tycoon.GAME_TO_VAULT[id], `${id} belongs to a vault`);
+for (const v of tycoon.VAULTS) assert.ok(v.games.includes(v.starter), `${v.id} starter is in its vault`);
+state.setMode('casino');
+state.resetProgress();
+assert.equal(state.isTycoon(), false, 'default mode is casino');
+assert.equal(state.isOpen('chess'), true, 'casino opens every game');
+state.setMode('tycoon');
+assert.equal(state.isTycoon(), true, 'tycoon mode active');
+assert.equal(state.getSave().money, 0, 'tycoon starts with $0');
+assert.equal(state.isOpen('poker'), true, 'tycoon starts with poker');
+for (const id of ALL_GAMES) if (id !== 'poker') assert.equal(state.isOpen(id), false, `${id} is locked at tycoon start`);
+assert.equal(state.vaultStatus('vault'), 'owned', 'first vault is owned');
+assert.equal(state.vaultStatus('underground'), 'locked', 'next vault needs all first-vault games');
+assert.equal(state.buyGame('chess').reason, 'cash', 'cannot buy without cash');
+assert.equal(state.buyVault('underground').reason, 'locked', 'cannot buy next vault before games');
+state.addMoney(1000, 'test');
+const buyChess = state.buyGame('chess');
+assert.equal(buyChess.ok, true, 'buy chess');
+assert.equal(state.getSave().money, 900, 'chess price deducted');
+assert.equal(state.isOpen('chess'), true, 'chess opens after purchase');
+assert.equal(state.buyGame('chess').reason, 'owned', 'cannot buy a game twice');
+assert.equal(state.buyGame('deathdice').reason, 'vault', 'cannot buy a game in a closed vault');
+assert.equal(state.buyVault('underground').reason, 'locked', 'buying all first-vault games is required');
+assert.equal(state.buyGame('blackjack').ok, true);
+assert.equal(state.buyGame('sniper').ok, true);
+assert.equal(state.getSave().money, 580, 'first-vault game prices deducted');
+assert.equal(state.vaultStatus('underground'), 'available', 'next vault is for sale after all games');
+const boughtVault = state.buyVault('underground');
+assert.equal(boughtVault.ok, true, 'buy next vault');
+assert.equal(boughtVault.starter, 'deathdice', 'vault opens its first game');
+assert.equal(state.isOpen('deathdice'), true, 'starter game opens with vault');
+assert.equal(state.isOpen('roulettewheel'), false, 'other vault games stay locked');
+assert.equal(state.getSave().money, 330, 'vault price deducted');
+assert.equal(state.vaultStatus('mind'), 'locked', 'following vault is locked');
+assert.equal(state.gamePriceOf('sliding') > state.gamePriceOf('roulettewheel'), true, 'later games cost more');
+assert.equal(state.vaultPriceOf('mind') > state.vaultPriceOf('underground'), true, 'later vaults cost more');
+state.addMoney(5000, 'test');
+for (const id of tycoon.EXPANSION_ORDER) {
+  if (id === 'deathdice') continue;
+  assert.equal(state.buyGame(id).ok, true, `buy underground game ${id}`);
+}
+assert.equal(state.vaultStatus('mind'), 'available', 'next vault opens after underground is complete');
+assert.equal(state.buyVault('mind').ok, true, 'buy mind vault');
+assert.equal(state.isOpen('combination'), true, 'mind starter opens');
+assert.equal(state.isOpen('sliding'), false, 'other mind games are locked');
+assert.equal(state.vaultStatus('money'), 'locked', 'money vault still locked');
+const tyCash = state.getSave().money;
+state.setMode('casino');
+assert.equal(state.getSave().money, 50, 'casino wallet is separate');
+assert.equal(state.isOpen('sliding'), true, 'casino still opens every game');
+state.setMode('tycoon');
+assert.equal(state.getSave().money, tyCash, 'tycoon wallet is saved across mode switch');
+state.resetProgress();
+assert.equal(state.isTycoon(), true, 'reset keeps the active mode');
+assert.equal(state.getSave().money, 0, 'tycoon reset starts with $0');
+assert.equal(state.isOpen('poker'), true, 'tycoon reset starts with poker only');
+assert.equal(state.isOpen('chess'), false, 'tycoon reset locks other games');
+state.setMode('casino');
+state.resetProgress();
+
 console.log('ALL TESTS PASSED');

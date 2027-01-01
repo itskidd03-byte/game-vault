@@ -1,5 +1,8 @@
 import * as THREE from 'three';
-import { GAME_INFO, formatMoney, getSave } from './state.js';
+import {
+  GAME_INFO, formatMoney, getSave, isTycoon, isOpen, vaultOwned, vaultStatus,
+  gamePriceOf, VAULTS, VAULT_BY_ID, GAME_TO_VAULT,
+} from './state.js';
 import { sfx } from './audio.js';
 import * as world from './world.js';
 import * as living from './living.js';
@@ -1613,17 +1616,35 @@ export function createHub({ canvas, audio, onStation, onVault, onWhisper }) {
   }
 
   function refreshLabels() {
+    const ty = isTycoon();
+    const gameStation = (id, label) => {
+      if (!ty || isOpen(id)) return [`${label} — PLAY`, ty ? 'OWNED · PLAY FREE' : 'FREE TO PLAY', 'open'];
+      const v = VAULT_BY_ID[GAME_TO_VAULT[id]];
+      if (v && !vaultOwned(v.id)) return [`${label} — LOCKED`, `${v.name} · BUY VAULT ${formatMoney(v.vaultPrice)}`, 'locked'];
+      return [`${label} — LOCKED`, `BUY ${formatMoney(gamePriceOf(id))} IN GAMES`, 'canbuild'];
+    };
+    const vaultStation = (stationId, openText, openSub) => {
+      if (!ty) return [openText, openSub, 'open'];
+      const v = VAULTS.find((x) => x.station === stationId);
+      if (!v) return [openText, openSub, 'open'];
+      if (vaultOwned(v.id)) {
+        const owned = v.games.filter((g) => isOpen(g)).length;
+        return [`${v.name} — OPEN`, `${owned}/${v.games.length} GAMES OWNED · CLICK`, 'open'];
+      }
+      if (vaultStatus(v.id) === 'available') return [`${v.name} — FOR SALE`, `BUY VAULT ${formatMoney(v.vaultPrice)} · CLICK`, 'canbuild'];
+      return [`${v.name} — LOCKED`, 'FINISH PREVIOUS VAULT FIRST', 'locked'];
+    };
     const defs = {
-      chess: () => ['CHESS TABLE — PLAY', 'FREE · WAGER ANY TIME', 'open'],
-      poker: () => ['POKER & ROULETTE — PLAY', 'FREE TO PLAY', 'open'],
-      blackjack: () => ['BLACKJACK DEN — PLAY', 'FREE TO PLAY', 'open'],
-      sniper: () => ['SNIPER RANGE — PLAY', 'FREE TO PLAY', 'open'],
-      expansion: () => ['UNDERGROUND WING — OPEN', '14 FREE GAMES · CLICK', 'open'],
+      chess: () => gameStation('chess', 'CHESS TABLE'),
+      poker: () => gameStation('poker', 'POKER & ROULETTE'),
+      blackjack: () => gameStation('blackjack', 'BLACKJACK DEN'),
+      sniper: () => gameStation('sniper', 'SNIPER RANGE'),
+      expansion: () => vaultStation('expansion', 'UNDERGROUND WING — OPEN', '14 FREE GAMES · CLICK'),
       medical: () => ['MEDICAL BAY — OPEN', 'HEAL INJURIES · CLICK', 'open'],
-      vip: () => ['VIP LOUNGE — OPEN', 'FREE CHAMPIONSHIP · CLICK', 'open'],
-      mind: () => ['THE MIND ROOM — OPEN', '15 PUZZLES · FREE', 'open'],
-      money: () => ['THE MONEY ROOM — OPEN', '15 COIN GAMES · FREE', 'open'],
-      events: () => ['TOURNAMENTS — OPEN', '6 FREE EVENTS + THE HOUSE', 'open'],
+      vip: () => vaultStation('vip', 'VIP LOUNGE — OPEN', 'FREE CHAMPIONSHIP · CLICK'),
+      mind: () => vaultStation('mind', 'THE MIND ROOM — OPEN', '15 PUZZLES · FREE'),
+      money: () => vaultStation('money', 'THE MONEY ROOM — OPEN', '15 COIN GAMES · FREE'),
+      events: () => vaultStation('events', 'TOURNAMENTS — OPEN', '6 FREE EVENTS + THE HOUSE'),
       bar: () => ['THE BAR — ENTER', 'RUMORS · DRINKS · HOUSE DEBT', 'open'],
       surveillance: () => ['SURVEILLANCE — ENTER', 'MONITORS · INCIDENT HISTORY', 'open'],
       owner: () => (living.ownerUnlocked() ? ["OWNER'S OFFICE — ENTER", 'THE OWNER IS WAITING', 'open'] : ["OWNER'S OFFICE — LOCKED", 'FIND 2 CLUES FIRST', 'locked']),

@@ -14,6 +14,7 @@ import * as state from './state.js';
 import {
   GAME_INFO, ORDER, EXPANSION_ORDER, ALL_GAMES, COSMETICS, VIP_WINS_REQUIRED,
   formatMoney, topWinners, isVipUnlocked, totalWins, bestStreakAny, winsDistinctGames,
+  VAULTS, VAULT_BY_ID, GAME_TO_VAULT,
 } from './state.js';
 import * as consequences from './consequences.js';
 import { GAMBLERS, gamblerFor } from './gamblers.js';
@@ -65,7 +66,9 @@ const $ = (id) => document.getElementById(id);
 const els = {
   start: $('start-screen'),
   startSave: $('start-save'),
-  enter: $('btn-enter'),
+  casino: $('btn-casino'),
+  tycoon: $('btn-tycoon'),
+  menu: $('btn-menu'),
   hub: $('hub'),
   hubHud: $('hub-hud'),
   hubTags: $('hub-tags'),
@@ -136,6 +139,12 @@ function syncHubTags() {
   if (!els.hubTags) return;
   const save = state.getSave();
   const tags = [];
+  if (state.isTycoon()) {
+    const ts = state.tycoonSummary();
+    tags.push(`<span class="htag tycoon">TYCOON · ${ts.vaults}/${ts.totalVaults} VAULTS · ${ts.games}/${ts.totalGames} GAMES</span>`);
+  } else {
+    tags.push('<span class="htag">CASINO · ALL GAMES OPEN</span>');
+  }
   if (isVipUnlocked()) tags.push('<span class="htag vip">VIP</span>');
   const inj = consequences.summary();
   if (inj.length) tags.push(`<span class="htag hurt">INJURIES ${consequences.injuryCount()} · HP ${save.health}</span>`);
@@ -160,9 +169,25 @@ function syncInspect() {
   els.inspect.classList.toggle('active', on);
 }
 
+const TAB_VAULT = { vault: 'vault', expansion: 'underground', mind: 'mind', money: 'money', events: 'events', vip: 'vip' };
+const TAB_LABELS = {
+  vault: 'THE VAULT', expansion: 'UNDERGROUND · 14 GAMES', mind: 'MIND ROOM · 15',
+  money: 'MONEY ROOM · 15', events: 'TOURNAMENTS + HOUSE', vip: 'VIP LOUNGE', medical: 'MEDICAL BAY',
+};
+const TAB_META = {
+  vault: { kicker: 'CHOOSE YOUR GAME', title: 'THE VAULT FLOOR' },
+  expansion: { kicker: 'UNDERGROUND WING · EXPANSION PACK', title: 'THE HOUSE ALWAYS WINS' },
+  mind: { kicker: 'THE MIND ROOM · 15 PUZZLES', title: 'MIND GAMES' },
+  money: { kicker: 'THE MONEY ROOM · 15 COIN GAMES', title: 'MONEY GAMES' },
+  events: { kicker: 'TOURNAMENTS & THE HOUSE', title: 'HIGH STAKES EVENTS' },
+  vip: { kicker: 'SECRET VIP SECTION', title: 'VIP LOUNGE' },
+  medical: { kicker: 'RECOVERY ROOM', title: 'MEDICAL BAY' },
+};
+
 function syncAll() {
   const save = state.getSave();
   document.body.dataset.table = save.exp2?.table || 'standard';
+  document.body.dataset.mode = save.mode || 'casino';
   state.checkAutoCosmetics();
   syncWallet();
   syncSound();
@@ -176,6 +201,7 @@ function syncAll() {
   }
   syncGameArms();
   syncInspect();
+  paintTabs();
   renderCards();
   renderLeaderboard();
   renderCareer();
@@ -211,21 +237,23 @@ syncAll();
 // ---------------- Start screen ----------------
 function renderStartSave() {
   const save = state.getSave();
-  if (save.entered) {
-    els.startSave.textContent = `SAVED PROGRESS: ${formatMoney(save.money)} cash · all rooms open · ${totalWins()} career wins`;
-  } else {
-    els.startSave.textContent = 'You start with $50. Progress saves in this browser.';
-  }
+  const bal = state.walletBalances();
+  const ts = state.tycoonSummary();
+  const saved = save.entered ? `SAVED: CASINO ${formatMoney(bal.casino)} · TYCOON ${formatMoney(bal.tycoon)} (${ts.vaults}/${ts.totalVaults} VAULTS, ${ts.games}/${ts.totalGames} GAMES) · ${totalWins()} CAREER WINS` : 'CASINO starts with $50 and every game open. TYCOON starts with poker only and $0.';
+  els.startSave.textContent = saved;
+  document.body.dataset.mode = save.mode || 'casino';
 }
 renderStartSave();
 
-els.enter.addEventListener('click', () => {
+function enterMode(mode) {
   audio.unlock();
   audio.setMuted(state.getSave().muted);
   audio.sfx.build();
   audio.startAmbient();
+  state.setMode(mode);
   state.setEntered();
   entered = true;
+  activeTab = 'vault';
   els.start.classList.add('hidden');
   els.overlay.classList.add('hidden');
   els.hubHud.classList.remove('hidden');
@@ -239,25 +267,50 @@ els.enter.addEventListener('click', () => {
   hub.refreshImmersion?.();
   livingUI.update();
   syncAll();
-  toast(enterRes && enterRes.changed
-    ? 'WELCOME BACK TO THE HOUSE — THE FLOOR CHANGED WHILE YOU WERE AWAY. OPEN HOUSE TO SEE WHO IS HERE.'
-    : 'WELCOME TO THE HOUSE — ALL GAMES FREE · OPTIONAL WAGERS · THE CASINO IS ALIVE. OPEN HOUSE TO WATCH IT.', 3600);
-});
+  if (state.isTycoon()) {
+    toast('TYCOON MODE — POKER IS OPEN. WIN CASH AND PRESS GAMES TO BUY TABLES AND VAULTS.', 4200);
+  } else {
+    toast(enterRes && enterRes.changed
+      ? 'WELCOME BACK TO THE HOUSE — THE FLOOR CHANGED WHILE YOU WERE AWAY. OPEN HOUSE TO SEE WHO IS HERE.'
+      : 'WELCOME TO THE HOUSE — ALL GAMES FREE · OPTIONAL WAGERS · THE CASINO IS ALIVE. OPEN HOUSE TO WATCH IT.', 3600);
+  }
+}
+els.casino.addEventListener('click', () => enterMode('casino'));
+els.tycoon.addEventListener('click', () => enterMode('tycoon'));
+
+function returnToMenu() {
+  if (inGame) return;
+  audio.sfx.click();
+  closeSelect();
+  hub.leave();
+  entered = false;
+  els.hubHud.classList.add('hidden');
+  els.labels.classList.add('hidden');
+  els.overlay.classList.add('hidden');
+  els.start.classList.remove('hidden');
+  renderStartSave();
+}
+els.menu?.addEventListener('click', () => returnToMenu());
 
 // ---------------- Select / build panel ----------------
-const TAB_META = {
-  vault: { kicker: 'CHOOSE YOUR GAME', title: 'THE VAULT FLOOR' },
-  expansion: { kicker: 'UNDERGROUND WING · EXPANSION PACK', title: 'THE HOUSE ALWAYS WINS' },
-  mind: { kicker: 'THE MIND ROOM · 15 PUZZLES', title: 'MIND GAMES' },
-  money: { kicker: 'THE MONEY ROOM · 15 COIN GAMES', title: 'MONEY GAMES' },
-  events: { kicker: 'TOURNAMENTS & THE HOUSE', title: 'HIGH STAKES EVENTS' },
-  vip: { kicker: 'SECRET VIP SECTION', title: 'VIP LOUNGE' },
-  medical: { kicker: 'RECOVERY ROOM', title: 'MEDICAL BAY' },
-};
-
 function paintTabs() {
   if (!els.tabs) return;
-  els.tabs.querySelectorAll('.sel-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === activeTab));
+  const ty = state.isTycoon();
+  els.tabs.querySelectorAll('.sel-tab').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === activeTab);
+    const base = TAB_LABELS[b.dataset.tab] || b.textContent;
+    if (!ty || b.dataset.tab === 'medical') { b.textContent = base; return; }
+    const v = VAULT_BY_ID[TAB_VAULT[b.dataset.tab]];
+    if (!v) { b.textContent = base; return; }
+    if (state.vaultOwned(v.id)) {
+      const owned = v.games.filter((id) => state.isOpen(id)).length;
+      b.innerHTML = `${base}<span class="tab-lock">${owned}/${v.games.length} OPEN</span>`;
+    } else if (state.vaultStatus(v.id) === 'available') {
+      b.innerHTML = `${base}<span class="tab-lock">FOR SALE ${formatMoney(v.vaultPrice)}</span>`;
+    } else {
+      b.innerHTML = `${base}<span class="tab-lock">LOCKED</span>`;
+    }
+  });
   const meta = TAB_META[activeTab] || TAB_META.vault;
   els.selKicker.textContent = meta.kicker;
   els.selTitle.textContent = meta.title;
@@ -354,9 +407,68 @@ function buildExp2Header(tab) {
   return wrap;
 }
 
+function buildTycoonVaultPanel(vaultId) {
+  const v = VAULT_BY_ID[vaultId];
+  const save = state.getSave();
+  const owned = state.vaultOwned(vaultId);
+  const status = state.vaultStatus(vaultId);
+  const ownedGames = v.games.filter((id) => state.isOpen(id)).length;
+  const wrap = document.createElement('div');
+  wrap.className = `tycoon-vault${owned ? '' : ' locked'}`;
+  let right = '';
+  if (owned) {
+    right = `<span class="tv-progress">VAULT OWNED · ${ownedGames}/${v.games.length} GAMES OPEN</span>`;
+  } else if (status === 'available') {
+    right = `<button type="button" class="btn-primary" data-buy-vault="${v.id}">BUY VAULT — ${formatMoney(v.vaultPrice)}</button>
+      <span class="tv-progress">${v.games.length} GAMES · ${GAME_INFO[v.starter].name} OPENS FIRST</span>`;
+  } else {
+    const idx = VAULTS.findIndex((x) => x.id === v.id);
+    const prev = VAULTS[Math.max(0, idx - 1)];
+    right = `<button type="button" class="btn-outline" disabled>VAULT LOCKED</button>
+      <span class="tv-progress">BUY EVERY GAME IN ${prev.name} FIRST</span>`;
+  }
+  wrap.innerHTML = `
+    <div>
+      <div class="tv-kicker">TYCOON VAULT</div>
+      <h3>${v.name}${owned ? ' · OWNED' : ''}</h3>
+      <p>${v.desc}</p>
+    </div>
+    <div class="tv-right">
+      <div class="tv-progress">${ownedGames}/${v.games.length} GAMES OWNED · CASH ${formatMoney(save.money)}</div>
+      ${right}
+    </div>`;
+  const buy = wrap.querySelector('[data-buy-vault]');
+  if (buy) buy.addEventListener('click', () => {
+    audio.sfx.click();
+    const res = state.buyVault(v.id);
+    if (res.ok) {
+      audio.sfx.build();
+      flashScreen(150);
+      toast(`${v.name} BOUGHT! ${GAME_INFO[res.starter].name} IS NOW OPEN.`, 3000);
+      syncAll();
+    } else if (res.reason === 'cash') {
+      toast(`NEED ${formatMoney(res.need)} MORE TO BUY ${v.name}.`, 2800);
+    } else {
+      toast(`BUY EVERY GAME IN THE PREVIOUS VAULT FIRST.`, 2800);
+    }
+  });
+  return wrap;
+}
+
+function renderTycoonVaultOnly(vaultId) {
+  els.cols.classList.remove('hidden');
+  els.cards.innerHTML = '';
+  els.cards.appendChild(buildTycoonVaultPanel(vaultId));
+}
+
 function renderCards() {
   if (!els.cards) return;
-  if (activeTab === 'vip') { renderVipPanel(); return; }
+  const ty = state.isTycoon();
+  if (activeTab === 'vip') {
+    if (ty && !state.vaultOwned('vip')) { renderTycoonVaultOnly('vip'); return; }
+    renderVipPanel();
+    return;
+  }
   if (activeTab === 'medical') { renderMedicalPanel(); return; }
   els.cols.classList.remove('hidden');
   const save = state.getSave();
@@ -365,7 +477,8 @@ function renderCards() {
     : activeTab === 'events' ? [...TOURNEY_ORDER, HOUSE_ID]
     : activeTab === 'expansion' ? EXPANSION_ORDER : ORDER;
   els.cards.innerHTML = '';
-  if (isExp2Tab) els.cards.appendChild(buildExp2Header(activeTab));
+  if (ty) els.cards.appendChild(buildTycoonVaultPanel(TAB_VAULT[activeTab]));
+  else if (isExp2Tab) els.cards.appendChild(buildExp2Header(activeTab));
   for (const id of ids) {
     const info = GAME_INFO[id];
     const card = document.createElement('div');
@@ -385,6 +498,12 @@ function renderCards() {
     else if (isExp2) tag = `${MIND_ORDER.includes(id) ? 'MIND ROOM' : 'MONEY ROOM'} · ${g.short} · FREE TO PLAY`;
     else if (isExpansion) tag = `FREE TO PLAY · UNDERGROUND ROOM · ${g.short}`;
     else tag = 'FREE TO PLAY · OPTIONAL WAGER';
+    if (ty) {
+      const vaultId = GAME_TO_VAULT[id];
+      if (state.isOpen(id)) tag = 'TYCOON · OWNED · PLAY FREE';
+      else if (state.vaultOwned(vaultId)) tag = `TYCOON · FOR SALE · ${formatMoney(state.gamePriceOf(id))}`;
+      else tag = `TYCOON · ${VAULT_BY_ID[vaultId]?.name || 'VAULT'} LOCKED`;
+    }
     let req;
     if (isExp2) req = `${info.earn}${best ? ` · BEST ${best.score} (${String(best.difficulty).toUpperCase()})` : ' · NO RECORD YET'}${isHouse ? ' · FORCED INSANE · RANDOM ROOM' : ''}`;
     else req = `${info.earn} · OPTIONAL WAGER`;
@@ -398,14 +517,48 @@ function renderCards() {
       <div class="g-actions"></div>
     `;
     const actions = card.querySelector('.g-actions');
-    const play = document.createElement('button');
-    play.type = 'button';
-    play.className = 'btn-primary';
-    play.textContent = isHouse ? 'ENTER THE HOUSE' : 'PLAY'; 
-    play.dataset.action = 'play';
-    play.dataset.game = id;
-    play.addEventListener('click', () => { audio.sfx.click(); closeSelect(); openGame(id); });
-    actions.appendChild(play);
+    if (ty && !state.isOpen(id)) {
+      const vaultId = GAME_TO_VAULT[id];
+      const v = VAULT_BY_ID[vaultId];
+      const vOwned = state.vaultOwned(vaultId);
+      card.classList.add('ty-locked');
+      const buy = document.createElement('button');
+      buy.type = 'button';
+      buy.className = 'btn-primary ty-buy';
+      if (vOwned) {
+        const price = state.gamePriceOf(id);
+        buy.textContent = `BUY — ${formatMoney(price)}`;
+        buy.dataset.action = 'buy-game';
+        buy.dataset.game = id;
+        buy.addEventListener('click', () => {
+          audio.sfx.click();
+          const res = state.buyGame(id);
+          if (res.ok) {
+            audio.sfx.build();
+            flashScreen(140);
+            toast(`${info.name} UNLOCKED!`, 2400);
+            syncAll();
+          } else if (res.reason === 'cash') {
+            toast(`NEED ${formatMoney(res.need)} MORE TO BUY ${info.name}.`, 2600);
+          } else {
+            toast('THIS GAME IS STILL LOCKED.', 2000);
+          }
+        });
+      } else {
+        buy.textContent = `LOCKED · ${v?.name || 'VAULT'}`;
+        buy.disabled = true;
+      }
+      actions.appendChild(buy);
+    } else {
+      const play = document.createElement('button');
+      play.type = 'button';
+      play.className = 'btn-primary';
+      play.textContent = isHouse ? 'ENTER THE HOUSE' : 'PLAY';
+      play.dataset.action = 'play';
+      play.dataset.game = id;
+      play.addEventListener('click', () => { audio.sfx.click(); closeSelect(); openGame(id); });
+      actions.appendChild(play);
+    }
     if (id === 'chess') {
       actions.appendChild(helpBtn('How chess pays: win +$150, draw +$20. No consequence at this table. Add an optional wager before you start.'));
     } else if (isHouse) {
@@ -624,6 +777,29 @@ function tryBuild(id) {
   toast(`${info.name} BUILT! Click PLAY to sit down.`, 2600);
 }
 
+function tycoonVaultText(vaultId, normalText) {
+  if (!state.isTycoon()) return normalText;
+  const v = VAULT_BY_ID[vaultId];
+  const status = state.vaultStatus(vaultId);
+  if (status === 'owned') {
+    const owned = v.games.filter((id) => state.isOpen(id)).length;
+    return `${v.name} — ${owned}/${v.games.length} games open. Buy the rest inside.`;
+  }
+  if (status === 'available') return `${v.name} — FOR SALE ${formatMoney(v.vaultPrice)}. Buy the vault to open ${GAME_INFO[v.starter].name}.`;
+  return `${v.name} — LOCKED. Buy every game in the previous vault first.`;
+}
+
+function tycoonStationLocked(id) {
+  if (!state.isTycoon()) return false;
+  if (!['chess', 'blackjack', 'sniper'].includes(id) || state.isOpen(id)) return false;
+  const v = VAULT_BY_ID[GAME_TO_VAULT[id]];
+  hub.standUp?.();
+  openSelect(id, 'vault');
+  if (!state.vaultOwned(v.id)) toast(`${GAME_INFO[id].name} — LOCKED IN ${v.name}. BUY THE VAULT FIRST.`, 2800);
+  else toast(`${GAME_INFO[id].name} — LOCKED. BUY ${formatMoney(state.gamePriceOf(id))} IN GAMES.`, 2800);
+  return true;
+}
+
 function onStation(id) {
   if (!entered) return;
   if (living.ROOM_IDS.includes(id)) living.visitStation(id);
@@ -635,16 +811,17 @@ function onStation(id) {
     else toast(`${living.ROOM_META[id].name} — ${living.ROOM_META[id].room}.`, 2400);
     return;
   }
-  if (id === 'expansion') { openSelect(null, 'expansion'); toast('UNDERGROUND WING — 14 free rooms. Pick a door. Wagers are optional.', 3000); return; }
+  if (id === 'expansion') { openSelect(null, 'expansion'); toast(tycoonVaultText('underground', 'UNDERGROUND WING — 14 free rooms. Pick a door. Wagers are optional.'), 3200); return; }
   if (id === 'medical') { openSelect(null, 'medical'); return; }
-  if (id === 'mind') { openSelect(null, 'mind'); toast('THE MIND ROOM — 15 free puzzle tables, four difficulties and personal bests.', 3000); return; }
-  if (id === 'money') { openSelect(null, 'money'); toast('THE MONEY ROOM — 15 free coin tables. Win to unlock rare coin designs.', 3000); return; }
-  if (id === 'events') { openSelect(null, 'events'); toast('TOURNAMENT FLOOR — free entry. Optional wager. THE HOUSE waits behind the last door.', 3200); return; }
+  if (id === 'mind') { openSelect(null, 'mind'); toast(tycoonVaultText('mind', 'THE MIND ROOM — 15 free puzzle tables, four difficulties and personal bests.'), 3200); return; }
+  if (id === 'money') { openSelect(null, 'money'); toast(tycoonVaultText('money', 'THE MONEY ROOM — 15 free coin tables. Win to unlock rare coin designs.'), 3200); return; }
+  if (id === 'events') { openSelect(null, 'events'); toast(tycoonVaultText('events', 'TOURNAMENT FLOOR — free entry. Optional wager. THE HOUSE waits behind the last door.'), 3200); return; }
   if (id === 'vip') {
     openSelect(null, 'vip');
-    toast('VIP LOUNGE OPEN — the championship is free to play.', 3000);
+    toast(tycoonVaultText('vip', 'VIP LOUNGE OPEN — the championship is free to play.'), 3200);
     return;
   }
+  if (tycoonStationLocked(id)) return;
   closeSelect();
   openGame(id);
 }
@@ -700,7 +877,7 @@ $('btn-reset').addEventListener('click', () => {
   hub.refreshWorld?.();
   syncAll();
   renderStartSave();
-  toast('PROGRESS RESET — YOU START AGAIN WITH $50. ALL GAMES FREE.', 2400);
+  toast(state.isTycoon() ? 'TYCOON RESET — YOU START AGAIN WITH POKER AND $0.' : 'PROGRESS RESET — YOU START AGAIN WITH $50. ALL GAMES FREE.', 2400);
 });
 
 // ---------------- Game overlay + optional wager ----------------
@@ -855,7 +1032,11 @@ function launchGame(id, stake) {
 }
 
 function openGame(id) {
-  if (!state.isOpen(id) || inGame) return;
+  if (!state.isOpen(id)) {
+    if (state.isTycoon() && GAME_INFO[id]) toast(`${GAME_INFO[id].name} IS LOCKED. BUY IT IN GAMES.`, 2400);
+    return;
+  }
+  if (inGame) return;
   audio.unlock();
   inGame = true;
   currentGame = id;
