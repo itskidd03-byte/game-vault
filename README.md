@@ -11,7 +11,7 @@ Open the live game: https://itskidd03-byte.github.io/game-vault/
 1. Click **ENTER THE VAULT**.
 2. Click the **CHESS TABLE** to play chess against the House AI. Win: +$150. Draw: +$20.
 3. Click a locked station (POKER ROOM, BLACKJACK DEN, SNIPER RANGE) or a **BUILD** button in the GAMES panel to build it with your cash.
-4. Open **GAMES** for four tabs: **THE VAULT**, **UNDERGROUND · 14 GAMES**, **VIP LOUNGE** and **MEDICAL BAY**. In the 3D hub, the Underground Wing door, the Medical Bay and the VIP rope are always open.
+4. Open **GAMES** for seven tabs: **THE VAULT**, **UNDERGROUND · 14 GAMES**, **MIND ROOM · 15**, **MONEY ROOM · 15**, **TOURNAMENTS + HOUSE**, **VIP LOUNGE** and **MEDICAL BAY**. In the 3D hub, the Underground Wing door, the Medical Bay, the VIP rope, the Mind Room table, the Money Room table and the Tournament Board are always open.
 
 ## Base rooms
 
@@ -43,6 +43,76 @@ Open the live game: https://itskidd03-byte.github.io/game-vault/
 | The Countdown | Solve three puzzles against a clock. Wrong answers burn health and time. | +$160 |
 | The Pit Fighting Arena | Boxing and grappling vs AI brawlers. Read the stance, pick your move. | +$150 |
 
+## Expansion 2: Mind Games & Money Games
+
+### The Mind Room — 15 puzzle rooms
+
+Every room has procedural layouts, four difficulties (Easy / Medium / Hard / Insane), a timer, an AI rival where it fits, personal bests and replay with new layouts.
+
+| Game | What you do | Base win |
+| --- | --- | --- |
+| The Combination | Crack a random 4-digit lock with digit clues and five tries. | +$120 |
+| Sliding Numbers | Slide tiles into order before Cipher finishes its own grid. | +$130 |
+| Checkmate Challenge | Find mate in one against Rook inside the move limit. | +$200 |
+| Wire Master | Connect matching terminals with non-crossing wires. | +$130 |
+| Shape Shifter | Rebuild the silhouette from geometric pieces. | +$140 |
+| Memory Test | Repeat a growing symbol sequence. | +$120 |
+| The Labyrinth | Guide the ball through a generated maze and avoid the moving skull. | +$150 |
+| Symbol Decoder | Decode a symbol value from true number clues. | +$120 |
+| Gear Grinder | Rotate gears so power reaches the target gear. | +$140 |
+| Matchstick Madness | Move matchsticks to make the sum true. | +$130 |
+| Safe Cracker | Solve four logic clues to open a safe with two attempts. | +$180 |
+| Color Chaos | Pour colored liquids into matching tubes in limited moves. | +$140 |
+| Impossible Crossing | Ferry three passengers across the river without breaking the rules. | +$130 |
+| Laser Logic | Rotate mirrors to light every crystal. | +$160 |
+| The Final Riddle | Three escape stages: sequence, memory lock and final riddle. | +$300 |
+
+### The Money Room — 15 coin rooms
+
+Animated 3D coins (five selectable designs), timing bars, AI opponent Mint, and real coin mechanics rather than decoration.
+
+| Game | What you do | Base win |
+| --- | --- | --- |
+| Coin Flip | Call heads or tails against Mint. | +$80 |
+| Coin Slide | Stop the bar and slide closest to the line without going over. | +$100 |
+| Coin Stack | Place coins in the sweet spot without collapsing the stack. | +$110 |
+| Coin Toss | Stop the marker to land in the scoring rings. | +$110 |
+| Coin Catch | Move the tray and catch falling coins. | +$100 |
+| Coin Match | Pick coins that add up to the target before Mint solves it. | +$100 |
+| Coin Memory | Rebuild a grid of coin values from memory. | +$110 |
+| Highest Coin | Pick a hidden coin; the higher value wins the round. | +$90 |
+| Coin Race | Time boosts to roll your coin down the track first. | +$110 |
+| Coin Drop | Drop coins into prize slots against Mint. | +$120 |
+| Coin Tower | Balance the tower in changing wind against Mint. | +$110 |
+| Three Coin Challenge | Call three flips and outscore Mint. | +$100 |
+| Coin Shuffle | Track the marked coin through rapid swaps. | +$100 |
+| Coin Collector | Collect more coins than Mint before the clock ends. | +$100 |
+| The Golden Coin | Pick from eight coins: one golden, two cursed, five blank. | +$350 |
+
+### Tournaments and THE HOUSE
+
+Entry fees use fictional game cash and grow each prize pool. A win takes the pool and resets it to the seed.
+
+| Event | Entry | Seed pool | What you do |
+| --- | --- | --- | --- |
+| Puzzle Duel | $30 | $180 | Best of three quick puzzles vs Cipher. |
+| Coin Wars | $30 | $200 | Four-player, four-round coin series. |
+| Brain vs. Brain | $35 | $240 | Five logic rounds against Cipher. |
+| The Vault Race | $40 | $300 | Five locks to open before Mint cracks the vault. |
+| Double or Solve | Free wager | — | Wager $10 / $25 / $50 on one hard puzzle; win double or lose the stake. |
+| Survival Tournament | $50 | $420 | Eight contestants, three random challenge rounds, one survivor. |
+| THE HOUSE | Free | — | Picks a random Mind or Money room, forces INSANE, and pays 8× the room payout + $4,000. |
+
+Extras:
+
+- **Daily challenge:** three deterministic Mind/Money rooms per day. Clear each at the listed difficulty or harder to earn +$150.
+- **Personal bests:** each room stores the best score and the difficulty it was set on.
+- **Unlockable tables:** Archive Table (8 Mind wins), Mint Table (8 Money wins), Velvet Table (win a tournament or THE HOUSE).
+- **Rare coin designs:** Obsidian (3 Money wins), Crimson (6), Royal Gold (10), Neon Mint (beat THE HOUSE).
+- **Achievements:** Mind Reader, Coin Keeper, All Rounder, Daily Devotee, Insane Win, Tournament Ace, House Breaker.
+- **AI gamblers:** Cipher (Mind Room), Mint (Money Room) and The Dealer (THE HOUSE) join the 12 existing gamblers; 15 in total.
+- **Persistent save:** Expansion 2 progress lives in the same `gamevault-save-v1` localStorage save.
+
 ## Consequence engine
 
 One shared system handles every room:
@@ -63,7 +133,7 @@ The hub header shows current injuries and health. Every room shows the active ga
 - **VIP Championship:** a private hidden room against legendary Madame Vey. Three rounds: house dice, house coin and the fan-snap reaction test. One loss ends the run. Win: +$1,000 and the Blood-Red Tuxedo cosmetic.
 - **Rare cosmetics:** Brass Knuckles (5 career wins), Blood-Red Tuxedo (VIP Championship), Golden Cufflinks (3-match streak), Crown of the Vault (win 14 distinct games). Equip them in the VIP Lounge.
 - **VIP leaderboard** and championship counters sit in the VIP Lounge.
-- **AI gamblers remember you:** 12 gamblers with their own style, quotes and reactions. A gambler you beat or lost to in one room recognises you in another room, and the memory line names the last game you played against them.
+- **AI gamblers remember you:** 15 gamblers with their own style, quotes and reactions. A gambler you beat or lost to in one room recognises you in another room, and the memory line names the last game you played against them.
 
 Progress, cash, built rooms, injuries, health, stats, gambler memory and VIP unlocks save in your browser (localStorage key `gamevault-save-v1`).
 
@@ -79,7 +149,7 @@ Progress, cash, built rooms, injuries, health, stats, gambler memory and VIP unl
 ```bash
 npm install
 npm run dev      # http://localhost:3100
-npm test         # logic tests (poker ranks, blackjack totals, economy, consequence engine, gambler memory, VIP unlock)
+npm test         # logic tests (poker ranks, blackjack totals, economy, consequence engine, gambler memory, VIP unlock, Expansion 2 state, daily, unlocks, tournaments)
 npm run build    # production build in dist/
 ```
 

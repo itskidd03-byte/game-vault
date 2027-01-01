@@ -72,7 +72,7 @@ for (const id of EXPANSION_ORDER) {
   assert.ok(gamblers.GAME_GAMBLER[id], `${id} has a gambler`);
   assert.ok(gamblers.gamblerFor(id).name, `${id} gambler has a name`);
 }
-assert.equal(gamblers.GAMBLERS.length, 12, '12 gamblers');
+assert.equal(gamblers.GAMBLERS.length, 15, '15 gamblers');
 for (const id of ALL_GAMES) assert.ok(gamblers.GAME_GAMBLER[id], `gambler mapped for ${id}`);
 for (const c of COSMETICS) assert.ok(c.id && c.name && c.hint, 'cosmetic shape');
 
@@ -145,4 +145,95 @@ assert.equal(state.getSave().vip.cosmetics.includes('brass-knuckles'), true, '5-
 assert.equal(state.unlockCosmetic('blood-tux'), true);
 assert.equal(state.equipCosmetic('blood-tux'), true);
 assert.equal(state.getSave().vip.equipped, 'blood-tux');
+// Expansion 2: Mind Room, Money Room, Tournaments and THE HOUSE.
+const exp2 = await import('../src/exp2-data.js');
+const { MIND_ORDER, MONEY_ORDER, TOURNEY_ORDER, EXP2_ORDER, HOUSE_ID } = exp2;
+assert.equal(MIND_ORDER.length, 15, '15 mind games');
+assert.equal(MONEY_ORDER.length, 15, '15 money games');
+assert.equal(TOURNEY_ORDER.length, 6, '6 tournaments');
+assert.equal(EXP2_ORDER.length, 37, '37 new rooms incl. house');
+for (const id of EXP2_ORDER) {
+  assert.ok(GAME_INFO[id], `GAME_INFO has ${id}`);
+  assert.equal(state.isOpen(id), true, `${id} open`);
+  assert.ok(gamblers.GAME_GAMBLER[id], `gambler mapped for ${id}`);
+  assert.ok(gamblers.gamblerFor(id).name, `gamblerFor(${id}) works`);
+}
+for (const id of TOURNEY_ORDER) {
+  assert.ok(GAME_INFO[id].fee >= 0 && GAME_INFO[id].pool > 0, `${id} has fee/pool`);
+}
+assert.equal(typeof (await import('../src/mind.js')).mountMindGame, 'function');
+assert.equal(typeof (await import('../src/money.js')).mountMoneyGame, 'function');
+assert.equal(typeof (await import('../src/tournaments.js')).mountTournament, 'function');
+assert.equal(typeof (await import('../src/house.js')).mountHouse, 'function');
+
+state.resetProgress();
+assert.equal(state.getSave().exp2.coinDesign, 'classic');
+assert.equal(state.getSave().exp2.table, 'standard');
+assert.equal(state.getSave().exp2.tables.includes('standard'), true);
+// personal bests
+state.recordResult('coinflip', true, 10);
+state.recordBest('coinflip', 120, 'hard');
+assert.equal(state.getBest('coinflip').score, 120);
+assert.equal(state.getBest('coinflip').difficulty, 'hard');
+state.recordBest('coinflip', 80, 'easy');
+assert.equal(state.getBest('coinflip').score, 120, 'best keeps high score');
+assert.equal(state.getSave().exp2.achievements.includes('coin-keeper'), true, 'money achievement');
+state.recordResult('combination', true, 10);
+state.recordBest('combination', 200, 'insane');
+assert.equal(state.getSave().exp2.achievements.includes('mind-reader'), true, 'mind achievement');
+assert.equal(state.getSave().exp2.achievements.includes('insane-win'), true, 'insane achievement');
+// daily challenge
+const daily = state.getDaily();
+assert.equal(daily.games.length, 3, 'three daily games');
+assert.equal(daily.rewarded, false);
+const before = state.getSave().money;
+const [d1, d2, d3] = daily.games;
+state.markDaily(d1.id, 'easy');
+assert.equal(state.getSave().exp2.daily.done.length >= 0, true);
+state.markDaily(d1.id, 'insane');
+state.markDaily(d2.id, 'insane');
+assert.equal(state.getSave().exp2.daily.rewarded, false, 'needs all three');
+state.markDaily(d3.id, 'insane');
+assert.equal(state.getSave().exp2.daily.rewarded, true, 'daily reward paid');
+assert.equal(state.getSave().money, before + exp2.DAILY_REWARD);
+assert.equal(state.getSave().exp2.achievements.includes('daily-devotee'), true);
+// unlocks: coin designs, tables
+for (const id of MONEY_ORDER.slice(0, 3)) state.recordResult(id, true, 10);
+assert.equal(state.getSave().exp2.coinDesigns.includes('obsidian'), true, 'obsidian unlocks at 3 money wins');
+assert.equal(state.selectCoinDesign('obsidian'), true);
+assert.equal(state.selectCoinDesign('neon'), false, 'locked design rejected');
+for (const id of MIND_ORDER.slice(0, 8)) state.recordResult(id, true, 10);
+assert.equal(state.getSave().exp2.tables.includes('mind'), true, 'mind table at 8 mind wins');
+assert.equal(state.selectTable('mind'), true);
+assert.equal(state.selectTable('velvet'), false, 'velvet locked');
+// tournaments: entry fee, pool growth, win prize and reset
+state.resetProgress();
+const tid = 'puzzleduel';
+const seed = state.tournamentPool(tid);
+assert.equal(seed, exp2.TOURNAMENT_SEEDS[tid]);
+state.addMoney(100, 'test');
+const res = state.enterTournament(tid);
+assert.equal(res.ok, true);
+assert.equal(state.getSave().money, 100 - GAME_INFO[tid].fee);
+assert.equal(state.tournamentPool(tid), seed + GAME_INFO[tid].fee, 'fee grows pool');
+const pool = state.tournamentPool(tid);
+const cashBefore = state.getSave().money;
+assert.equal(state.settleTournament(tid, true), pool);
+assert.equal(state.getSave().money, cashBefore + pool, 'winner takes pool');
+assert.equal(state.tournamentPool(tid), seed, 'pool resets to seed');
+assert.equal(state.getSave().exp2.tournamentsWon, 1);
+assert.equal(state.getSave().exp2.tables.includes('velvet'), true, 'velvet table unlocks on tournament win');
+assert.equal(state.getSave().exp2.achievements.includes('tournament-ace'), true);
+// insufficient entry fee
+state.resetProgress();
+assert.equal(state.enterTournament(tid).ok, false);
+// THE HOUSE win records house stats, unlocks neon coin and house-breaker
+state.resetProgress();
+state.recordBest('house', 9000, 'insane');
+state.recordResult('house', true, 9000);
+assert.equal(state.getSave().exp2.houseWins, 1);
+assert.equal(state.getSave().exp2.coinDesigns.includes('neon'), true, 'neon coin on house win');
+assert.equal(state.getSave().exp2.achievements.includes('house-breaker'), true);
+assert.equal(state.isOpen(HOUSE_ID), true);
+
 console.log('ALL TESTS PASSED');

@@ -100,6 +100,30 @@ export const GAMBLERS = [
     winLine: 'Madame Vey closes her fan. The room loses its light.',
     loseLine: 'Madame Vey lifts one eyebrow. "You are interesting."',
   },
+  {
+    id: 'cipher', name: "CIPHER 'THE ARCHIVIST'", short: 'CIPHER', style: 'Mind-room logic machine', difficulty: 'expert',
+    color: '#214a5a', accent: '#8fe6ff', glyph: '🧠', game: 'The Mind Room',
+    traits: { aggr: 0.2, caution: 0.85, bluff: 0.15, patience: 0.95, nerve: 0.9 },
+    intro: 'Cipher lays out a row of blank cards. The order is never blank to him.',
+    winLine: 'Cipher turns a card face down. "The pattern was always there."',
+    loseLine: 'Cipher studies the solved lock and nods once.',
+  },
+  {
+    id: 'mint', name: "MINT 'HEADS' CALLOWAY", short: 'MINT', style: 'Coin-room shark', difficulty: 'experienced',
+    color: '#3f5a2a', accent: '#ffe27a', glyph: '🪙', game: 'The Money Room',
+    traits: { aggr: 0.6, caution: 0.45, bluff: 0.5, patience: 0.5, nerve: 0.8 },
+    intro: 'Mint flips a brass coin across his knuckles. It never hits the floor.',
+    winLine: 'Mint catches the coin and closes his fist. "The house mints its own luck."',
+    loseLine: 'Mint opens his palm. "Call it again."',
+  },
+  {
+    id: 'dealer', name: 'THE HOUSE', short: 'THE HOUSE', style: 'Hidden dealer', difficulty: 'legendary',
+    color: '#3a0a0a', accent: '#ffb56b', glyph: '🚪', game: 'THE HOUSE',
+    traits: { aggr: 0.8, caution: 0.7, bluff: 0.9, patience: 0.9, nerve: 0.99 },
+    intro: 'A brass door with no handle hums on the other side. Something is shuffling.',
+    winLine: 'The door closes. The lights go low.',
+    loseLine: 'The door opens a crack. "Interesting," says the dark.',
+  },
 ];
 
 export const GAME_GAMBLER = {
@@ -108,6 +132,14 @@ export const GAME_GAMBLER = {
   wheelofmisfortune: 'silas', armwrestling: 'bruno', liarsdice: 'hex', executionchess: 'rook',
   lastmanstanding: 'bruno', quickdraw: 'viper', gauntlet: 'iron', glasswalk: 'nyx',
   countdown: 'tick', pit: 'bruno', vipchampionship: 'madame',
+  combination: 'cipher', sliding: 'cipher', checkmate: 'rook', wires: 'cipher', shapes: 'cipher',
+  memorytest: 'cipher', labyrinth: 'nyx', decoder: 'cipher', gears: 'tick', matchstick: 'tick',
+  safecracker: 'cipher', colorchaos: 'cipher', crossing: 'cipher', laser: 'cipher', finalriddle: 'tick',
+  coinflip: 'mint', coinslide: 'mint', coinstack: 'mint', cointoss: 'mint', coincatch: 'mint',
+  coinmatch: 'mint', coinmemory: 'mint', highestcoin: 'mint', coinrace: 'mint', coindrop: 'mint',
+  cointower: 'mint', threecoins: 'mint', coinshuffle: 'mint', coincollector: 'mint', goldencoin: 'mint',
+  puzzleduel: 'cipher', coinwars: 'mint', brainvsbrain: 'cipher', vaultrace: 'mint',
+  doubleorsolve: 'mint', survival: 'dealer', house: 'dealer',
 };
 
 export function getGambler(id) {

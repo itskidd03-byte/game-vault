@@ -393,6 +393,9 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     { x: 7.2, z: 5.6, color: 0xff6b4a, intensity: 170, id: 'sniper' },
     { x: -7.0, z: 6.2, color: 0xffcf99, intensity: 150 },
     { x: 0, z: 8.5, color: 0xffb27a, intensity: 110 },
+    { x: -6.4, z: 4.4, color: 0x8a7cff, intensity: 165, id: 'mind' },
+    { x: 4.8, z: 9.0, color: 0xffd27a, intensity: 175, id: 'money' },
+    { x: 9.8, z: 1.4, color: 0xff5cc8, intensity: 160, id: 'events' },
   ];
   const lamps = {};
   for (const lp of lampPositions) {
@@ -895,6 +898,59 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     registerStation('vip', vip, [-10.0, 2.0], 3.3, 1.7);
   }
 
+  // ---- Expansion 2: The Mind Room, The Money Room, Tournament Board ----
+  {
+    const mind = new THREE.Group();
+    box(mind, 2.5, 0.8, 1.0, std(0x1b2a3a, { roughness: 0.7 }), 0, 0.4, 0);
+    box(mind, 2.7, 0.12, 1.15, wood, 0, 0.86, 0);
+    box(mind, 2.2, 0.04, 0.8, std(0x17223a, { roughness: 0.95 }), 0, 0.94, 0);
+    box(mind, 0.5, 0.1, 0.36, std(0x3a2a6a, { roughness: 0.8 }), -0.72, 1.02, 0.02);
+    box(mind, 0.45, 0.09, 0.32, std(0x6a2a2a, { roughness: 0.8 }), -0.7, 1.12, 0.04, 0, 0.2, 0);
+    box(mind, 0.34, 0.1, 0.3, std(0x2a4a3a, { roughness: 0.8 }), 0.72, 1.02, -0.02);
+    box(mind, 1.7, 1.0, 0.14, std(0x101826, { roughness: 0.55 }), 0, 2.15, -0.4);
+    const mindNeon = std(0x7a5cff, { emissive: 0x6a4cff, emissiveIntensity: 2.2, roughness: 0.4 });
+    box(mind, 1.86, 0.1, 0.1, mindNeon, 0, 2.72, -0.32);
+    box(mind, 0.12, 1.16, 0.1, mindNeon, -0.92, 2.15, -0.32);
+    box(mind, 0.12, 1.16, 0.1, mindNeon, 0.92, 2.15, -0.32);
+    box(mind, 0.14, 0.34, 0.05, mindNeon, 0, 2.4, -0.3);
+    box(mind, 0.34, 0.12, 0.05, mindNeon, 0.13, 2.58, -0.3);
+    box(mind, 0.14, 0.22, 0.05, mindNeon, 0.26, 2.44, -0.3);
+    box(mind, 0.14, 0.12, 0.05, mindNeon, 0, 2.16, -0.3);
+    registerStation('mind', mind, [-6.4, 4.4], 4.0, 1.7);
+  }
+  {
+    const money = new THREE.Group();
+    const coinGold = std(0xe0b04a, { roughness: 0.25, metalness: 0.9 });
+    const rimGold = std(0x9a6c22, { roughness: 0.35, metalness: 0.85 });
+    box(money, 2.5, 0.8, 1.0, std(0x2c2118, { roughness: 0.72 }), 0, 0.4, 0);
+    box(money, 2.7, 0.12, 1.15, std(0x6a4a22, { roughness: 0.5, metalness: 0.35 }), 0, 0.86, 0);
+    box(money, 2.2, 0.04, 0.8, std(0x3a2a14, { roughness: 0.9 }), 0, 0.94, 0);
+    cyl(money, 0.52, 0.52, 0.12, coinGold, 0, 1.48, -0.2, 22, Math.PI / 2, 0, 0);
+    cyl(money, 0.58, 0.58, 0.08, rimGold, 0, 1.48, -0.18, 22, Math.PI / 2, 0, 0);
+    for (const [cx, cz, n] of [[-0.78, 0.18, 4], [0.78, 0.18, 5], [-0.55, -0.25, 3]]) {
+      for (let k = 0; k < n; k++) cyl(money, 0.12, 0.12, 0.05, k % 2 ? rimGold : coinGold, cx, 0.99 + k * 0.05, cz, 14);
+    }
+    const goldGlow = std(0xffd27a, { emissive: 0xffb24a, emissiveIntensity: 2.1, roughness: 0.35 });
+    box(money, 1.7, 0.08, 0.08, goldGlow, 0, 2.55, -0.38);
+    box(money, 0.08, 0.95, 0.08, goldGlow, -0.82, 2.08, -0.38);
+    box(money, 0.08, 0.95, 0.08, goldGlow, 0.82, 2.08, -0.38);
+    box(money, 1.46, 0.34, 0.06, rimGold, 0, 2.05, -0.36);
+    registerStation('money', money, [4.8, 9.0], 4.0, 1.7);
+  }
+  {
+    const ev = new THREE.Group();
+    box(ev, 1.2, 0.85, 0.7, woodDark, 0, 0.42, 0.25);
+    box(ev, 2.2, 1.35, 0.16, std(0x15111a, { roughness: 0.55 }), 0, 1.65, -0.12);
+    const magenta = std(0xff4fc8, { emissive: 0xff2fb8, emissiveIntensity: 2.0, roughness: 0.4 });
+    box(ev, 2.36, 0.1, 0.1, magenta, 0, 2.38, -0.04);
+    box(ev, 2.36, 0.1, 0.1, magenta, 0, 0.92, -0.04);
+    box(ev, 0.1, 1.46, 0.1, magenta, -1.13, 1.65, -0.04);
+    box(ev, 0.1, 1.46, 0.1, magenta, 1.13, 1.65, -0.04);
+    const rows = std(0xe8d8b8, { roughness: 0.6 });
+    for (let i = 0; i < 4; i++) box(ev, 1.3 - i * 0.18, 0.08, 0.04, rows, 0, 2.06 - i * 0.26, -0.02);
+    registerStation('events', ev, [9.8, 1.4], 4.0, 1.7);
+  }
+
   const labels = document.createElement('div');
   labels.id = 'hub-labels';
   const labelsHost = document.getElementById('labels');
@@ -907,6 +963,9 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     expansion: { pos: new THREE.Vector3(-10.6, 5.5, -8.4) },
     medical: { pos: new THREE.Vector3(10.9, 5.5, -8.2) },
     vip: { pos: new THREE.Vector3(-10.4, 4.8, 2.0) },
+    mind: { pos: new THREE.Vector3(-7.6, 4.9, 4.4) },
+    money: { pos: new THREE.Vector3(6.4, 4.9, 9.0) },
+    events: { pos: new THREE.Vector3(10.2, 4.9, 1.4) },
   };
   for (const id of Object.keys(labelDefs)) {
     const el = document.createElement('button');
@@ -954,7 +1013,7 @@ export function createHub({ canvas, audio, onStation, onVault }) {
       stations[id].z = st.group.position.z;
       blockers.push({ x: st.group.position.x, z: st.group.position.z, r: st.radius });
     }
-    for (const id of ['expansion', 'medical', 'vip']) {
+    for (const id of ['expansion', 'medical', 'vip', 'mind', 'money', 'events']) {
       const st = stations[id];
       blockers.push({ x: st.x, z: st.z, r: st.radius });
     }
@@ -975,6 +1034,9 @@ export function createHub({ canvas, audio, onStation, onVault }) {
       expansion: () => ['UNDERGROUND WING — OPEN', '14 GAMES · CLICK', 'open'],
       medical: () => ['MEDICAL BAY — OPEN', 'HEAL INJURIES · CLICK', 'open'],
       vip: () => ['VIP LOUNGE — OPEN', 'LEGENDARY TABLES · CLICK', 'open'],
+      mind: () => ['THE MIND ROOM — OPEN', '15 PUZZLES · CLICK', 'open'],
+      money: () => ['THE MONEY ROOM — OPEN', '15 COIN GAMES · CLICK', 'open'],
+      events: () => ['TOURNAMENTS — OPEN', '6 EVENTS + THE HOUSE', 'open'],
     };
     for (const id of Object.keys(defs)) {
       const [text, sub, cls] = defs[id]();
@@ -1051,7 +1113,7 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
     const ny = -((clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(new THREE.Vector2(nx, ny), camera);
-    const hits = raycaster.intersectObjects([chessGroup, stations.poker.group, stations.blackjack.group, stations.sniper.group, stations.expansion.group, stations.medical.group, stations.vip.group, vault], true);
+    const hits = raycaster.intersectObjects([chessGroup, stations.poker.group, stations.blackjack.group, stations.sniper.group, stations.expansion.group, stations.medical.group, stations.vip.group, stations.mind.group, stations.money.group, stations.events.group, vault], true);
     for (const h of hits) {
       let o = h.object;
       while (o && !o.userData.station) o = o.parent;
@@ -1066,7 +1128,7 @@ export function createHub({ canvas, audio, onStation, onVault }) {
     const eye = new THREE.Vector3(player.x, 0, player.z);
     let best = null;
     let bestScore = 0.55;
-    for (const id of ['chess', 'poker', 'blackjack', 'sniper', 'expansion', 'medical', 'vip']) {
+    for (const id of ['chess', 'poker', 'blackjack', 'sniper', 'expansion', 'medical', 'vip', 'mind', 'money', 'events']) {
       const st = stations[id];
       const dx = st.x - player.x;
       const dz = st.z - player.z;
@@ -1332,7 +1394,7 @@ export function createHub({ canvas, audio, onStation, onVault }) {
       const near = nearestStation();
       const hint = document.getElementById('hub-hint');
       if (near === 'vault') hint.textContent = 'VAULT DOOR — click it or press E to open / close';
-      else if (near) hint.textContent = `Press E or click: ${GAME_INFO[near]?.name || near}`;
+      else if (near) hint.textContent = `Press E or click: ${({ mind: 'THE MIND ROOM', money: 'THE MONEY ROOM', events: 'TOURNAMENTS', expansion: 'UNDERGROUND WING', medical: 'MEDICAL BAY', vip: 'VIP LOUNGE' }[near]) || GAME_INFO[near]?.name || near}`;
       else hint.textContent = 'WASD / drag to move — click a table or a sign to play or build';
     }
   }

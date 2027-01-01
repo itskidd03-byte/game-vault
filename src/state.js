@@ -1,3 +1,5 @@
+import { EXP2_GAME_INFO, MIND_ORDER, MONEY_ORDER, TOURNEY_ORDER, EXP2_ORDER, HOUSE_ID, COIN_DESIGNS, TABLES, EXP2_ACHIEVEMENTS, DAILY_REWARD, TOURNAMENT_SEEDS } from './exp2-data.js';
+
 // Persistent vault progress: cash, built rooms, career stats, hall of winners,
 // injuries, AI gambler memory and VIP unlocks.
 
@@ -101,6 +103,10 @@ export const GAME_INFO = {
   },
 };
 
+Object.assign(GAME_INFO, EXP2_GAME_INFO);
+
+export { MIND_ORDER, MONEY_ORDER, TOURNEY_ORDER, EXP2_ORDER, HOUSE_ID, COIN_DESIGNS, TABLES, EXP2_ACHIEVEMENTS, DAILY_REWARD, TOURNAMENT_SEEDS };
+
 export const ORDER = ['chess', 'poker', 'blackjack', 'sniper'];
 
 export const EXPANSION_ORDER = [
@@ -109,7 +115,7 @@ export const EXPANSION_ORDER = [
   'gauntlet', 'glasswalk', 'countdown', 'pit',
 ];
 
-export const ALL_GAMES = [...ORDER, ...EXPANSION_ORDER, 'vipchampionship'];
+export const ALL_GAMES = [...ORDER, ...EXPANSION_ORDER, ...EXP2_ORDER, 'vipchampionship'];
 
 export const VIP_WINS_REQUIRED = 5;
 
@@ -132,6 +138,22 @@ function blankStatsMap() {
   return stats;
 }
 
+function freshExp2() {
+  return {
+    best: {},
+    daily: { date: '', done: [], rewarded: false },
+    achievements: [],
+    coinDesign: 'classic',
+    coinDesigns: ['classic'],
+    table: 'standard',
+    tables: ['standard'],
+    pools: { ...TOURNAMENT_SEEDS },
+    houseWins: 0,
+    tournamentsWon: 0,
+    dailyCompleted: 0,
+  };
+}
+
 function freshSave() {
   return {
     money: 0,
@@ -146,6 +168,7 @@ function freshSave() {
     maxHealth: 100,
     memory: {},
     vip: { cosmetics: [], equipped: 'none', championships: 0 },
+    exp2: freshExp2(),
   };
 }
 
@@ -171,6 +194,22 @@ function load() {
     const vip = { ...base.vip, ...(data.vip || {}) };
     vip.cosmetics = Array.isArray(vip.cosmetics) ? vip.cosmetics : [];
     vip.championships = Number(vip.championships) || 0;
+    const eb = freshExp2();
+    const e2 = data.exp2 || {};
+    const exp2 = {
+      ...eb, ...e2,
+      best: { ...eb.best, ...(e2.best && typeof e2.best === 'object' ? e2.best : {}) },
+      daily: { ...eb.daily, ...(e2.daily && typeof e2.daily === 'object' ? e2.daily : {}), done: Array.isArray(e2.daily?.done) ? e2.daily.done : [] },
+      achievements: Array.isArray(e2.achievements) ? e2.achievements : [],
+      coinDesigns: Array.isArray(e2.coinDesigns) && e2.coinDesigns.length ? [...new Set(['classic', ...e2.coinDesigns])] : ['classic'],
+      tables: Array.isArray(e2.tables) && e2.tables.length ? [...new Set(['standard', ...e2.tables])] : ['standard'],
+      pools: { ...eb.pools, ...(e2.pools && typeof e2.pools === 'object' ? e2.pools : {}) },
+      coinDesign: COIN_DESIGNS.some((c) => c.id === e2.coinDesign) ? e2.coinDesign : 'classic',
+      table: TABLES.some((t) => t.id === e2.table) ? e2.table : 'standard',
+      houseWins: Number(e2.houseWins) || 0,
+      tournamentsWon: Number(e2.tournamentsWon) || 0,
+      dailyCompleted: Number(e2.dailyCompleted) || 0,
+    };
     return {
       ...base,
       ...data,
@@ -181,6 +220,7 @@ function load() {
       health: Math.max(0, Math.min(100, Number.isFinite(data.health) ? data.health : 100)),
       memory,
       vip,
+      exp2,
     };
   } catch {
     return freshSave();
@@ -200,7 +240,7 @@ export function persist() {
 }
 
 export function isOpen(id) {
-  if (EXPANSION_ORDER.includes(id)) return true;
+  if (EXPANSION_ORDER.includes(id) || EXP2_ORDER.includes(id)) return true;
   if (id === 'vipchampionship') return isVipUnlocked();
   return id === 'chess' || Boolean(save.built[id]);
 }
@@ -255,12 +295,14 @@ export function recordResult(game, win, amount = 0) {
     save.money += Math.max(0, Math.round(amount));
     addLedger({ game, text: `${GAME_INFO[game]?.name || game} — WIN`, amount: Math.round(amount) });
     if (game === 'blackjack') save.fingersLost = 0;
+    if (game === 'house') { save.exp2.houseWins = (save.exp2.houseWins || 0) + 1; save.exp2.tables = save.exp2.tables || []; }
   } else {
     st.losses += 1;
     st.streak = 0;
     addLedger({ game, text: `${GAME_INFO[game]?.name || game} — LOSS`, amount: 0 });
   }
   persist();
+  if (win) { checkExp2Unlocks(); checkExp2Achievements('', game); }
   return st;
 }
 
@@ -400,6 +442,190 @@ export function resetProgress() {
   const keepMute = save.muted;
   save = freshSave();
   save.muted = keepMute;
+  persist();
+}
+
+
+// ----- Expansion 2: best records, daily challenges, achievements, tables, coin designs -----
+function sectionWins(order) {
+  return order.reduce((n, id) => n + (save.stats[id]?.wins || 0), 0);
+}
+
+export function exp2Summary() {
+  const newWins = EXP2_ORDER.filter((id) => id !== HOUSE_ID).reduce((n, id) => n + (save.stats[id]?.wins || 0), 0);
+  return {
+    mindWins: sectionWins(MIND_ORDER),
+    moneyWins: sectionWins(MONEY_ORDER),
+    tourneyWins: sectionWins(TOURNEY_ORDER),
+    newWins,
+    houseWins: save.exp2.houseWins || 0,
+    tournamentsWon: save.exp2.tournamentsWon || 0,
+    bestCount: Object.values(save.exp2.best).filter((b) => b && b.score > 0).length,
+    dailyCompleted: save.exp2.dailyCompleted || 0,
+  };
+}
+
+export function getBest(gameId) {
+  return save.exp2.best[gameId] || null;
+}
+
+export function recordBest(gameId, score, difficulty = 'medium') {
+  const exp2 = save.exp2;
+  if (!exp2.best[gameId]) exp2.best[gameId] = { score: 0, difficulty: 'easy', wins: 0, t: 0 };
+  const b = exp2.best[gameId];
+  b.wins = (b.wins || 0) + 1;
+  if (Number(score) > (b.score || 0)) {
+    b.score = Math.round(Number(score) || 0);
+    b.difficulty = difficulty;
+    b.t = Date.now();
+  }
+  persist();
+  checkExp2Unlocks();
+  checkExp2Achievements(difficulty, gameId);
+  return b;
+}
+
+export function exp2WinsIn(kind) {
+  if (kind === 'mind') return sectionWins(MIND_ORDER);
+  if (kind === 'money') return sectionWins(MONEY_ORDER);
+  return sectionWins(TOURNEY_ORDER);
+}
+
+export function checkExp2Unlocks() {
+  const exp2 = save.exp2;
+  const add = (arr, id) => { if (!arr.includes(id)) { arr.push(id); return true; } return false; };
+  let changed = false;
+  const moneyWins = sectionWins(MONEY_ORDER);
+  const mindWins = sectionWins(MIND_ORDER);
+  if (moneyWins >= 3) changed = add(exp2.coinDesigns, 'obsidian') || changed;
+  if (moneyWins >= 6) changed = add(exp2.coinDesigns, 'crimson') || changed;
+  if (moneyWins >= 10) changed = add(exp2.coinDesigns, 'royal') || changed;
+  if (mindWins >= 8) changed = add(exp2.tables, 'mind') || changed;
+  if (moneyWins >= 8) changed = add(exp2.tables, 'money') || changed;
+  if ((exp2.tournamentsWon || 0) > 0 || (exp2.houseWins || 0) > 0) changed = add(exp2.tables, 'velvet') || changed;
+  if ((exp2.houseWins || 0) > 0) changed = add(exp2.coinDesigns, 'neon') || changed;
+  if (changed) persist();
+  return changed;
+}
+
+export function checkExp2Achievements(difficulty = '', gameId = '') {
+  const exp2 = save.exp2;
+  const add = (id) => { if (!exp2.achievements.includes(id)) { exp2.achievements.push(id); return true; } return false; };
+  let changed = false;
+  if ((save.stats[gameId]?.wins || 0) > 0) {
+    if (MIND_ORDER.includes(gameId)) changed = add('mind-reader') || changed;
+    if (MONEY_ORDER.includes(gameId)) changed = add('coin-keeper') || changed;
+  }
+  const distinctNew = EXP2_ORDER.filter((id) => (save.stats[id]?.wins || 0) > 0).length;
+  if (distinctNew >= 5) changed = add('all-rounder') || changed;
+  if ((exp2.dailyCompleted || 0) > 0) changed = add('daily-devotee') || changed;
+  if (difficulty === 'insane') changed = add('insane-win') || changed;
+  if ((exp2.tournamentsWon || 0) > 0) changed = add('tournament-ace') || changed;
+  if ((exp2.houseWins || 0) > 0) changed = add('house-breaker') || changed;
+  if (changed) persist();
+  return changed;
+}
+
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function getDaily() {
+  const exp2 = save.exp2;
+  const today = todayStr();
+  if (!exp2.daily || exp2.daily.date !== today) {
+    exp2.daily = { date: today, done: [], rewarded: false };
+    persist();
+  }
+  let seed = 0;
+  for (const ch of today) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const pool = [...MIND_ORDER, ...MONEY_ORDER];
+  const games = [];
+  let s = seed || 7;
+  for (let i = 0; i < 3; i++) {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    let idx = s % pool.length;
+    while (games.some((g) => g.id === pool[idx])) idx = (idx + 1) % pool.length;
+    const diffs = ['easy', 'medium', 'hard', 'insane'];
+    games.push({ id: pool[idx], name: GAME_INFO[pool[idx]].name, difficulty: diffs[(s >>> 8) % 4], done: exp2.daily.done.includes(pool[idx]) });
+  }
+  return { date: today, games, done: exp2.daily.done, rewarded: Boolean(exp2.daily.rewarded), reward: DAILY_REWARD };
+}
+
+export function markDaily(gameId, difficulty = 'insane') {
+  const exp2 = save.exp2;
+  const daily = getDaily();
+  const entry = daily.games.find((g) => g.id === gameId);
+  const rank = { easy: 0, medium: 1, hard: 2, insane: 3 };
+  const met = entry && (rank[difficulty] ?? 0) >= (rank[entry.difficulty] ?? 0);
+  if (entry && met && !exp2.daily.done.includes(gameId)) {
+    exp2.daily.done.push(gameId);
+    if (exp2.daily.done.length >= 3 && !exp2.daily.rewarded) {
+      exp2.daily.rewarded = true;
+      exp2.dailyCompleted = (exp2.dailyCompleted || 0) + 1;
+      addMoney(DAILY_REWARD, 'Daily challenge complete');
+      checkExp2Achievements('', gameId);
+      persist();
+      return true;
+    }
+    persist();
+    checkExp2Achievements('', gameId);
+  }
+  return false;
+}
+
+export function selectCoinDesign(id) {
+  if (!save.exp2.coinDesigns.includes(id) || !COIN_DESIGNS.some((c) => c.id === id)) return false;
+  save.exp2.coinDesign = id;
+  persist();
+  return true;
+}
+
+export function selectTable(id) {
+  if (!save.exp2.tables.includes(id) || !TABLES.some((t) => t.id === id)) return false;
+  save.exp2.table = id;
+  persist();
+  return true;
+}
+
+export function tournamentPool(id) {
+  return save.exp2.pools[id] ?? TOURNAMENT_SEEDS[id] ?? GAME_INFO[id]?.pool ?? 0;
+}
+
+export function enterTournament(id) {
+  const fee = GAME_INFO[id]?.fee || 0;
+  if (fee > 0 && save.money < fee) return { ok: false, pool: tournamentPool(id) };
+  if (fee > 0) {
+    save.money -= fee;
+    addLedger({ game: id, text: `Entry: ${GAME_INFO[id].name}`, amount: -fee });
+  }
+  save.exp2.pools[id] = tournamentPool(id) + fee;
+  persist();
+  return { ok: true, pool: save.exp2.pools[id] };
+}
+
+export function settleTournament(id, won) {
+  const seed = TOURNAMENT_SEEDS[id] ?? 0;
+  const pool = tournamentPool(id);
+  if (won) {
+    save.exp2.pools[id] = seed;
+    save.exp2.tournamentsWon = (save.exp2.tournamentsWon || 0) + 1;
+    addMoney(pool, `${GAME_INFO[id].name} prize pool`);
+    checkExp2Unlocks();
+    checkExp2Achievements('', id);
+    persist();
+    return pool;
+  }
+  save.exp2.pools[id] = Math.max(seed, pool);
+  persist();
+  return 0;
+}
+
+export function noteTournamentWin(id) {
+  save.exp2.tournamentsWon = (save.exp2.tournamentsWon || 0) + 1;
+  checkExp2Unlocks();
+  checkExp2Achievements('', id);
   persist();
 }
 

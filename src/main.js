@@ -1,5 +1,6 @@
 import './style.css';
 import './expansion.css';
+import './exp2.css';
 import * as state from './state.js';
 import {
   GAME_INFO, ORDER, EXPANSION_ORDER, ALL_GAMES, COSMETICS, VIP_WINS_REQUIRED,
@@ -28,6 +29,14 @@ import { mountGlassWalk } from './glasswalk.js';
 import { mountCountdown } from './countdown.js';
 import { mountPit } from './pit.js';
 import { mountVipChampionship } from './vip.js';
+import { mountMindGame } from './mind.js';
+import { mountMoneyGame } from './money.js';
+import { mountTournament } from './tournaments.js';
+import { mountHouse } from './house.js';
+import {
+  MIND_ORDER, MONEY_ORDER, TOURNEY_ORDER, EXP2_ORDER, HOUSE_ID,
+  COIN_DESIGNS, TABLES, EXP2_ACHIEVEMENTS, DAILY_REWARD, TOURNAMENT_SEEDS,
+} from './state.js';
 
 const MODULES = {
   chess: mountChess, poker: mountPoker, blackjack: mountBlackjack, sniper: mountSniper,
@@ -37,6 +46,11 @@ const MODULES = {
   quickdraw: mountQuickDraw, gauntlet: mountGauntlet, glasswalk: mountGlassWalk, countdown: mountCountdown,
   pit: mountPit, vipchampionship: mountVipChampionship,
 };
+
+for (const id of MIND_ORDER) MODULES[id] = (stage, ctx) => mountMindGame(stage, ctx, id);
+for (const id of MONEY_ORDER) MODULES[id] = (stage, ctx) => mountMoneyGame(stage, ctx, id);
+for (const id of TOURNEY_ORDER) MODULES[id] = (stage, ctx) => mountTournament(stage, ctx, id);
+MODULES[HOUSE_ID] = mountHouse;
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -122,6 +136,7 @@ function syncHubTags() {
 
 function syncAll() {
   const save = state.getSave();
+  document.body.dataset.table = save.exp2?.table || 'standard';
   state.checkAutoCosmetics();
   syncWallet();
   syncSound();
@@ -191,6 +206,9 @@ els.enter.addEventListener('click', () => {
 const TAB_META = {
   vault: { kicker: 'CHOOSE YOUR GAME', title: 'THE VAULT FLOOR' },
   expansion: { kicker: 'UNDERGROUND WING · EXPANSION PACK', title: 'THE HOUSE ALWAYS WINS' },
+  mind: { kicker: 'THE MIND ROOM · 15 PUZZLES', title: 'MIND GAMES' },
+  money: { kicker: 'THE MONEY ROOM · 15 COIN GAMES', title: 'MONEY GAMES' },
+  events: { kicker: 'TOURNAMENTS & THE HOUSE', title: 'HIGH STAKES EVENTS' },
   vip: { kicker: 'SECRET VIP SECTION', title: 'VIP LOUNGE' },
   medical: { kicker: 'RECOVERY ROOM', title: 'MEDICAL BAY' },
 };
@@ -216,14 +234,96 @@ function statLine(id) {
   return `W ${st.wins} · L ${st.losses} · BEST STREAK ${st.bestStreak} · EARNED ${formatMoney(st.earned)}`;
 }
 
+function exp2DailyHtml() {
+  const daily = state.getDaily();
+  const sum = state.exp2Summary();
+  const rows = daily.games.map((g) => `<div class="exp2-daily ${g.done ? 'done' : ''}">
+      <b>${g.name}</b>
+      <small>${g.difficulty.toUpperCase()} OR HARDER · ${g.done ? 'DONE' : 'OPEN'}</small>
+      <button type="button" class="btn-outline gold small" data-daily="${g.id}" ${g.done ? 'disabled' : ''}>${g.done ? 'DONE' : 'PLAY'}</button>
+    </div>`).join('');
+  return `<div class="exp2-box daily">
+    <h3>DAILY CHALLENGE · ${daily.date}</h3>
+    <div class="exp2-daily-list">${rows}</div>
+    <div class="exp2-reward">${daily.rewarded ? `REWARD PAID · +${formatMoney(daily.reward)}` : `CLEAR ALL 3 · +${formatMoney(daily.reward)}`} · DAILY SETS COMPLETED ${sum.dailyCompleted}</div>
+  </div>`;
+}
+
+function exp2RecordsHtml() {
+  const save = state.getSave();
+  const exp2 = save.exp2;
+  const sum = state.exp2Summary();
+  const ach = EXP2_ACHIEVEMENTS.map((a) => `<span class="exp2-achtag ${exp2.achievements.includes(a.id) ? 'got' : ''}" title="${a.desc}">${a.name}</span>`).join('');
+  return `<div class="exp2-box">
+    <h3>MIND & MONEY RECORDS</h3>
+    <div class="exp2-sum">
+      <span>MIND WINS <b>${sum.mindWins}</b></span>
+      <span>MONEY WINS <b>${sum.moneyWins}</b></span>
+      <span>TOURNAMENT WINS <b>${sum.tourneyWins}</b></span>
+      <span>HOUSE WINS <b>${sum.houseWins}</b></span>
+      <span>PERSONAL BESTS <b>${sum.bestCount}</b></span>
+    </div>
+    <div class="exp2-ach">${ach}</div>
+  </div>`;
+}
+
+function exp2PickerHtml(tab, exp2) {
+  if (tab === 'mind' || tab === 'money') {
+    const isMind = tab === 'mind';
+    const list = isMind ? TABLES : COIN_DESIGNS;
+    const ownedList = isMind ? exp2.tables : exp2.coinDesigns;
+    const current = isMind ? exp2.table : exp2.coinDesign;
+    const attr = isMind ? 'data-pick-table' : 'data-pick-coin';
+    const title = isMind ? 'GAME TABLES' : 'COIN DESIGNS';
+    const items = list.map((it) => {
+      const owned = ownedList.includes(it.id);
+      const active = current === it.id;
+      return `<button type="button" class="exp2-pick ${owned ? 'owned' : 'locked'} ${active ? 'active' : ''}" ${attr}="${it.id}" ${owned ? '' : 'disabled'}>
+        <b>${it.name}</b><small>${owned ? (active ? 'IN USE' : it.desc) : 'LOCKED · ' + it.hint}</small>
+      </button>`;
+    }).join('');
+    return `<div class="exp2-box"><h3>${title}</h3><div class="exp2-picks">${items}</div></div>`;
+  }
+  const save = state.getSave();
+  const rows = TOURNEY_ORDER.map((id) => `<span>${GAME_INFO[id].name} · POOL <b>${formatMoney(state.tournamentPool(id))}</b> · WINS <b>${save.stats[id]?.wins || 0}</b></span>`).join('');
+  return `<div class="exp2-box">
+    <h3>EVENT LEDGER</h3>
+    <div class="exp2-sum">${rows}</div>
+    <p class="exp2-small">Entry fees grow each prize pool. A win takes the pool and resets it to the seed. THE HOUSE forces INSANE on a random Mind or Money room and pays 8× the room payout + ${formatMoney(4000)}.</p>
+  </div>`;
+}
+
+function buildExp2Header(tab) {
+  const save = state.getSave();
+  const wrap = document.createElement('div');
+  wrap.className = 'exp2-head';
+  wrap.innerHTML = `<div class="exp2-head-grid">${exp2DailyHtml()}${exp2RecordsHtml()}${exp2PickerHtml(tab, save.exp2)}</div>`;
+  wrap.querySelectorAll('[data-daily]').forEach((b) => b.addEventListener('click', () => {
+    audio.sfx.click(); closeSelect(); openGame(b.dataset.daily);
+  }));
+  wrap.querySelectorAll('[data-pick-coin]').forEach((b) => b.addEventListener('click', () => {
+    audio.sfx.click();
+    if (state.selectCoinDesign(b.dataset.pickCoin)) { syncAll(); toast(`${COIN_DESIGNS.find((c) => c.id === b.dataset.pickCoin)?.name} COIN DESIGN SELECTED.`, 2000); }
+  }));
+  wrap.querySelectorAll('[data-pick-table]').forEach((b) => b.addEventListener('click', () => {
+    audio.sfx.click();
+    if (state.selectTable(b.dataset.pickTable)) { syncAll(); toast(`${TABLES.find((c) => c.id === b.dataset.pickTable)?.name} TABLE SELECTED.`, 2000); }
+  }));
+  return wrap;
+}
+
 function renderCards() {
   if (!els.cards) return;
   if (activeTab === 'vip') { renderVipPanel(); return; }
   if (activeTab === 'medical') { renderMedicalPanel(); return; }
   els.cols.classList.remove('hidden');
   const save = state.getSave();
-  const ids = activeTab === 'expansion' ? EXPANSION_ORDER : ORDER;
+  const isExp2Tab = ['mind', 'money', 'events'].includes(activeTab);
+  const ids = activeTab === 'mind' ? MIND_ORDER : activeTab === 'money' ? MONEY_ORDER
+    : activeTab === 'events' ? [...TOURNEY_ORDER, HOUSE_ID]
+    : activeTab === 'expansion' ? EXPANSION_ORDER : ORDER;
   els.cards.innerHTML = '';
+  if (isExp2Tab) els.cards.appendChild(buildExp2Header(activeTab));
   for (const id of ids) {
     const info = GAME_INFO[id];
     const open = state.isOpen(id);
@@ -237,12 +337,26 @@ function renderCards() {
     const shortfall = Math.max(0, cost - save.money);
     const g = gamblerFor(id);
     const isExpansion = EXPANSION_ORDER.includes(id);
+    const isExp2 = EXP2_ORDER.includes(id);
+    const isTourney = TOURNEY_ORDER.includes(id);
+    const isHouse = id === HOUSE_ID;
+    const best = isExp2 ? state.getBest(id) : null;
+    let tag;
+    if (isHouse) tag = 'MYSTERY · 16TH GAME · MASSIVE JACKPOT';
+    else if (isTourney) tag = `TOURNAMENT · ENTRY ${info.fee ? formatMoney(info.fee) : 'FREE'} · POOL ${formatMoney(state.tournamentPool(id))}`;
+    else if (isExp2) tag = `${MIND_ORDER.includes(id) ? 'MIND ROOM' : 'MONEY ROOM'} · ${g.short} · CLICK TO PLAY`;
+    else if (isExpansion) tag = `OPEN · UNDERGROUND ROOM · ${g.short}`;
+    else tag = open ? 'OPEN · CLICK TO PLAY' : id === 'chess' ? '' : can ? 'READY TO BUILD' : 'LOCKED ROOM';
+    let req;
+    if (isExp2) req = `${info.earn}${best ? ` · BEST ${best.score} (${String(best.difficulty).toUpperCase()})` : ' · NO RECORD YET'}${isHouse ? ' · FORCED INSANE · RANDOM ROOM' : ''}`;
+    else req = isExpansion ? info.earn : open ? info.earn : `BUILD COST: ${formatMoney(cost)}${shortfall > 0 ? ` · NEED ${formatMoney(shortfall)} MORE` : ' · YOU CAN BUILD IT'}`;
+    if (isExp2) card.classList.add('exp2-card');
     card.innerHTML = `
-      <div class="g-tag">${isExpansion ? `OPEN · UNDERGROUND ROOM · ${g.short}` : open ? 'OPEN · CLICK TO PLAY' : id === 'chess' ? '' : can ? 'READY TO BUILD' : 'LOCKED ROOM'}</div>
+      <div class="g-tag">${tag}</div>
       <h3>${info.name}</h3>
       <p>${info.desc}</p>
-      <div class="g-req">${isExpansion ? info.earn : open ? info.earn : `BUILD COST: ${formatMoney(cost)}${shortfall > 0 ? ` · NEED ${formatMoney(shortfall)} MORE` : ' · YOU CAN BUILD IT'}`}</div>
-      <div class="g-stat">${statLine(id)}</div>
+      <div class="g-req">${req}</div>
+      <div class="g-stat">${statLine(id)}${isTourney ? ` · POOL ${formatMoney(state.tournamentPool(id))}` : ''}${isHouse ? ` · HOUSE WINS ${save.exp2.houseWins || 0}` : ''}</div>
       <div class="g-actions"></div>
     `;
     const actions = card.querySelector('.g-actions');
@@ -250,15 +364,19 @@ function renderCards() {
       const play = document.createElement('button');
       play.type = 'button';
       play.className = 'btn-primary';
-      play.textContent = 'PLAY';
+      play.textContent = isHouse ? 'ENTER THE HOUSE' : isTourney ? (info.fee ? `ENTER — ${formatMoney(info.fee)}` : 'PLACE WAGER') : 'PLAY';
       play.dataset.action = 'play';
       play.dataset.game = id;
       play.addEventListener('click', () => { audio.sfx.click(); closeSelect(); openGame(id); });
       actions.appendChild(play);
       if (id === 'chess') {
         actions.appendChild(helpBtn('How chess pays: win +$150, draw +$20. No consequence at this table.'));
+      } else if (isHouse) {
+        actions.appendChild(helpBtn('THE HOUSE picks a random Mind or Money room, forces INSANE difficulty and pays 8× the room payout + $4,000. You will not know the room until the doors open.'));
+      } else if (isTourney) {
+        actions.appendChild(helpBtn(info.desc + ` Entry: ${info.fee ? formatMoney(info.fee) : 'free wager'}. Current pool: ${formatMoney(state.tournamentPool(id))}.`));
       } else {
-        actions.appendChild(helpBtn(info.desc + ' Win payout: ' + formatMoney(info.payout) + '. The gambler remembers you after the match.'));
+        actions.appendChild(helpBtn(info.desc + ' Win payout: ' + formatMoney(info.payout) + ' (scaled by difficulty). The gambler remembers you after the match.'));
       }
     } else {
       const build = document.createElement('button');
@@ -480,6 +598,9 @@ function onStation(id) {
   if (!entered) return;
   if (id === 'expansion') { openSelect(null, 'expansion'); toast('UNDERGROUND WING — 14 harder rooms. Pick a door. All rooms are open.', 3000); return; }
   if (id === 'medical') { openSelect(null, 'medical'); return; }
+  if (id === 'mind') { openSelect(null, 'mind'); toast('THE MIND ROOM — 15 puzzle tables, four difficulties and personal bests.', 3000); return; }
+  if (id === 'money') { openSelect(null, 'money'); toast('THE MONEY ROOM — 15 coin tables. Win to unlock rare coin designs.', 3000); return; }
+  if (id === 'events') { openSelect(null, 'events'); toast('TOURNAMENT FLOOR — entry fees grow the pools. THE HOUSE waits behind the last door.', 3200); return; }
   if (id === 'vip') {
     openSelect(null, 'vip');
     toast(isVipUnlocked() ? 'VIP LOUNGE OPEN — the velvet rope lifts.' : `VIP LOUNGE LOCKED — win ${VIP_WINS_REQUIRED} games anywhere to enter.`, 3000);
@@ -567,6 +688,10 @@ function openGame(id) {
       syncWallet();
       if (amount > 0) toast(`+${formatMoney(amount)}${reason ? ' · ' + reason : ''}`);
       syncAll();
+    },
+    mountModule(id, c) {
+      if (!MODULES[id]) return () => {};
+      return MODULES[id](els.stage, c);
     },
     record(game, win, amount = 0) {
       state.recordResult(game, win, amount);
