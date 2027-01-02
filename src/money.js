@@ -631,7 +631,7 @@ const coinrace = {
     el(stage, 'cr2-btn').onclick = () => { if (running && !over) boost(); };
     function pos(elCoin, posIdx) {
       if (!elCoin) return;
-      const p = TRACK[Math.min(FINISH, posIdx)];
+      const p = TRACK[Math.max(0, Math.min(TRACK.length - 1, posIdx))];
       elCoin.style.left = `${p[0]}%`; elCoin.style.top = `${p[1]}%`;
     }
     function paint() {
@@ -1097,7 +1097,7 @@ const goldencoin = {
       const design = state.getSave().exp2?.coinDesign || 'classic';
       html(stage, 'gcn-row', coins.map((c) => {
         const mark = !c.revealed ? '?' : c.t === 'gold' ? '★' : c.t === 'cursed' ? '☠' : '·';
-        const cls = c.revealed ? c.t : 'hidden';
+        const cls = c.revealed ? c.t : 'unrevealed';
         return `<button type="button" class="x2-goldcoin ${cls} ${c.revealed ? 'revealed' : ''}" data-gcn="${c.i}" ${c.revealed || busy || over ? 'disabled' : ''}>${coinHtml(mark, '', design)}<span>${c.revealed && c.t === 'gold' ? 'GOLDEN' : c.revealed && c.t === 'cursed' ? 'CURSED' : c.revealed ? 'BLANK' : 'COIN ' + (c.i + 1)}</span></button>`;
       }).join(''));
       html(stage, 'gcn-log', log.map((l) => `<div>${l}</div>`).join(''));

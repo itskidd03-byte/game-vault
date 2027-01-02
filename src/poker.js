@@ -203,6 +203,8 @@ export function mountPoker(stage, ctx) {
   `;
   const el = (id) => stage.querySelector('#' + id);
   const controls = el('pk-controls');
+  // Seats: 'p' = player (index 0), 'ai' = rival (index 1). Stacks, bets and acted use these keys.
+  const seat = (who) => (who === 'p' ? 0 : 1);
 
   function aiLabel(n = aiIndex) {
     return AI_ROSTER[n]?.name || 'AI';
@@ -279,6 +281,7 @@ export function mountPoker(stage, ctx) {
   function nextHand() {
     if (phase === 'over') return;
     handNo += 1;
+    buttonPlayer = handNo % 2 === 1;
     deck = shuffle(makeDeck());
     hole = { p: [deck.pop(), deck.pop()], ai: [deck.pop(), deck.pop()] };
     board = [];
@@ -294,6 +297,7 @@ export function mountPoker(stage, ctx) {
     bubble = bubbleFor('start');
     logLine = `Hand ${handNo}. Blinds 10 / 20.`;
     phase = 'betting';
+    const phaseEl = el('pk-phase'); if (phaseEl) phaseEl.textContent = 'PRE-FLOP';
     // Blinds
     if (buttonPlayer) {
       postBlind(0, SB);
@@ -313,9 +317,10 @@ export function mountPoker(stage, ctx) {
   }
 
   function postBlind(who, amt) {
-    const pay = Math.min(amt, stacks[who]);
-    stacks[who] -= pay;
-    bets[who] += pay;
+    const i = seat(who);
+    const pay = Math.min(amt, stacks[i]);
+    stacks[i] -= pay;
+    bets[i] += pay;
   }
 
   function bubbleFor(mode) {
@@ -353,7 +358,8 @@ export function mountPoker(stage, ctx) {
   function applyAction(who, action) {
     if (handOver || phase !== 'betting') return;
     const other = who === 'p' ? 'ai' : 'p';
-    const toCall = Math.max(0, currentBet - bets[who]);
+    const i = seat(who);
+    const toCall = Math.max(0, currentBet - bets[i]);
     let label = '';
 
     if (action.type === 'fold') {
@@ -370,50 +376,50 @@ export function mountPoker(stage, ctx) {
       acted[who] = true;
       sfx.chip();
     } else if (action.type === 'call') {
-      const pay = Math.min(toCall, stacks[who]);
-      stacks[who] -= pay;
-      bets[who] += pay;
+      const pay = Math.min(toCall, stacks[i]);
+      stacks[i] -= pay;
+      bets[i] += pay;
       acted[who] = true;
       label = pay > 0 ? `CALL $${pay}` : 'CHECK';
       sfx.chip();
     } else if (action.type === 'allin') {
-      const maxTo = stacks[who] + bets[who];
-      const pay = stacks[who];
+      const maxTo = stacks[i] + bets[i];
+      const pay = stacks[i];
       const prevBet = currentBet;
-      stacks[who] -= pay;
-      bets[who] += pay;
-      if (bets[who] > currentBet) {
-        lastRaise = Math.max(BB, bets[who] - prevBet);
-        currentBet = bets[who];
+      stacks[i] -= pay;
+      bets[i] += pay;
+      if (bets[i] > currentBet) {
+        lastRaise = Math.max(BB, bets[i] - prevBet);
+        currentBet = bets[i];
         acted[other] = false;
         raiseCount++;
       }
       acted[who] = true;
-      label = `ALL IN $${bets[who]}`;
+      label = `ALL IN $${bets[i]}`;
       void maxTo;
       sfx.chip();
     } else if (action.type === 'raise') {
-      const raiseTo = Math.min(action.amount, stacks[who] + bets[who]);
-      const pay = raiseTo - bets[who];
+      const raiseTo = Math.min(action.amount, stacks[i] + bets[i]);
+      const pay = raiseTo - bets[i];
       const prevBet = currentBet;
       if (pay <= 0 || raiseTo <= currentBet) {
         // treat as call/check
         if (toCall > 0) {
-          const callPay = Math.min(toCall, stacks[who]);
-          stacks[who] -= callPay;
-          bets[who] += callPay;
+          const callPay = Math.min(toCall, stacks[i]);
+          stacks[i] -= callPay;
+          bets[i] += callPay;
         }
         acted[who] = true;
         label = 'CALL';
       } else {
-        stacks[who] -= pay;
-        bets[who] += pay;
-        lastRaise = Math.max(BB, bets[who] - prevBet);
-        currentBet = bets[who];
+        stacks[i] -= pay;
+        bets[i] += pay;
+        lastRaise = Math.max(BB, bets[i] - prevBet);
+        currentBet = bets[i];
         acted[other] = false;
         acted[who] = true;
         raiseCount++;
-        label = bets[who] >= stacks[who] + bets[who] - 0 ? `RAISE $${bets[who]}` : `RAISE TO $${bets[who]}`;
+        label = stacks[i] <= 0 ? `ALL IN $${bets[i]}` : `RAISE TO $${bets[i]}`;
         sfx.chip();
       }
     }
@@ -426,43 +432,23 @@ export function mountPoker(stage, ctx) {
   function afterAction(who) {
     if (handOver) return;
     const other = who === 'p' ? 'ai' : 'p';
-    const betEq = bets[0] === bets[1];
-    const allIn = stacks[0] === 0 || stacks[1] === 0;
-
-    // Does the other player still need to act?
-    const otherMustAct = !acted[other] && (bets[other] < currentBet || !acted[other] && (bets[0] !== bets[1] || !betEq));
-    if (!betEq || !acted[other]) {
-      // Action passes to the other player when they owe chips or have not acted since the last raise.
-      if (!(betEq && acted[other])) {
-        toAct = other;
-        if (other === 'ai') scheduleAI();
-        else { aiThinking = false; }
-        updateSeats();
-        renderControls();
-        return;
-      }
+    // The other player still gets a turn while they have chips and have not acted or still owe chips.
+    if (stacks[seat(other)] > 0 && (!acted[other] || bets[seat(other)] < currentBet)) {
+      toAct = other;
+      if (other === 'ai') scheduleAI();
+      else aiThinking = false;
+      updateSeats();
+      renderControls();
+      return;
     }
-    void otherMustAct;
-    // Both have acted and matched bets (or one is all-in facing no call)
-    if (allIn && !betEq) {
-      // All-in for less: refund the unmatched excess to the bigger bettor.
+    // Street ends here. If one player is all-in for less, return the unmatched excess to the bigger bettor.
+    if ((stacks[0] === 0 || stacks[1] === 0) && bets[0] !== bets[1]) {
       const hi = bets[0] > bets[1] ? 0 : 1;
       const lo = 1 - hi;
       if (stacks[lo] === 0) {
         const diff = bets[hi] - bets[lo];
         stacks[hi] += diff;
         bets[hi] -= diff;
-      }
-    }
-    if (bets[0] !== bets[1]) {
-      toAct = bets[0] < bets[1] ? 'p' : 'ai';
-      if (stacks[toAct] === 0) {
-        // cannot call, all-in already; finish round
-      } else {
-        if (toAct === 'ai') scheduleAI();
-        updateSeats();
-        renderControls();
-        return;
       }
     }
     finishStreet();
@@ -487,6 +473,7 @@ export function mountPoker(stage, ctx) {
     else board.push(deck.pop());
     sfx.card();
     const names = ['PRE-FLOP', 'FLOP', 'TURN', 'RIVER'];
+    const phaseEl = el('pk-phase'); if (phaseEl) phaseEl.textContent = names[street];
     updateSeats();
     if (allIn) {
       // run out the rest immediately
@@ -552,8 +539,9 @@ export function mountPoker(stage, ctx) {
     const total = pot + bets[0] + bets[1];
     pot = 0;
     bets = [0, 0];
-    stacks[winner] += total;
+    stacks[seat(winner)] += total;
     phase = 'showdown';
+    const phaseEl = el('pk-phase'); if (phaseEl) phaseEl.textContent = 'FOLD';
     const loser = winner === 'p' ? 'ai' : 'p';
     updateSeats();
     logLine = `${why}. <b>${winner === 'p' ? 'You take' : ai.name + ' takes'} $${total}.</b>`;
@@ -571,6 +559,7 @@ export function mountPoker(stage, ctx) {
     const pe = evaluate7([...hole.p, ...board]);
     const ae = evaluate7([...hole.ai, ...board]);
     phase = 'showdown';
+    const phaseEl = el('pk-phase'); if (phaseEl) phaseEl.textContent = 'SHOWDOWN';
     handOver = true;
     let winner;
     let tie = false;
@@ -582,7 +571,7 @@ export function mountPoker(stage, ctx) {
       stacks[0] += Math.floor(total / 2);
       stacks[1] += total - Math.floor(total / 2);
     } else {
-      stacks[winner] += total;
+      stacks[seat(winner)] += total;
     }
     pot = 0;
     updateSeats();
