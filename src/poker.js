@@ -657,7 +657,7 @@ export function mountPoker(stage, ctx) {
     modal.className = 'result-box';
     modal.id = 'pk-roulette';
     modal.innerHTML = `
-      <div class="result-card" style="width:min(480px,94vw)">
+      <div class="result-card" style="width:min(480px,calc(94 * var(--vw, 1vw)))">
         <div class="kicker">RUSSIAN ROULETTE · ONE BULLET IN SIX</div>
         <h2 style="font-size:22px">${isPlayer ? 'YOUR TURN' : name + "'S TURN"}</h2>
         <div class="roulette-scene">

@@ -101,8 +101,11 @@ const els = {
   orientStatus: $('orientation-status'),
   updateBtn: $('btn-update'),
   updateStatus: $('update-status'),
+  installBtn: $('btn-install'),
+  installStart: $('btn-start-install'),
+  installStatus: $('install-status'),
 };
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.9.0';
 
 let hub = null;
 let selectHighlight = null;
@@ -403,6 +406,86 @@ els.orientOpts?.addEventListener('click', (e) => {
 });
 els.updateBtn?.addEventListener('click', () => { audio.sfx.click(); updateToLatest(); });
 window.addEventListener('resize', () => { if (!els.settings?.classList.contains('hidden')) paintSettings(); });
+
+// ---------------- Install app (download to device, works offline) ----------------
+let deferredInstall = null;
+let installChecking = false;
+
+function isStandaloneApp() {
+  return Boolean(
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    window.matchMedia?.('(display-mode: fullscreen)').matches ||
+    window.navigator.standalone === true,
+  );
+}
+
+function paintInstall() {
+  const standalone = isStandaloneApp();
+  const canPrompt = Boolean(deferredInstall);
+  if (els.installStart) els.installStart.classList.toggle('hidden', standalone || !canPrompt);
+  if (els.installBtn) {
+    els.installBtn.disabled = standalone || !canPrompt;
+    els.installBtn.textContent = standalone ? 'APP INSTALLED' : 'INSTALL APP';
+  }
+  if (!els.installStatus) return;
+  if (standalone) {
+    els.installStatus.textContent = 'APP IS INSTALLED. IT OPENS FROM YOUR HOME SCREEN OR APP LIST AND WORKS OFFLINE.';
+  } else if (canPrompt) {
+    els.installStatus.textContent = 'READY TO DOWNLOAD. PRESS INSTALL APP. THE APP WORKS OFFLINE AFTER INSTALL.';
+  } else if (installChecking) {
+    els.installStatus.textContent = 'CHECKING INSTALL SUPPORT…';
+  } else if (/iphone|ipad|ipod/i.test(navigator.userAgent)) {
+    els.installStatus.textContent = 'ON IPHONE OR IPAD: TAP SHARE, THEN ADD TO HOME SCREEN. THE APP THEN WORKS OFFLINE.';
+  } else {
+    els.installStatus.textContent = 'OPEN THE BROWSER MENU AND CHOOSE INSTALL APP OR ADD TO HOME SCREEN. THE APP THEN WORKS OFFLINE.';
+  }
+}
+
+async function installApp() {
+  audio.sfx.click();
+  if (isStandaloneApp()) { paintInstall(); return; }
+  if (!deferredInstall) {
+    toast(/iphone|ipad|ipod/i.test(navigator.userAgent) ? 'TAP SHARE, THEN ADD TO HOME SCREEN' : 'BROWSER MENU: INSTALL APP OR ADD TO HOME SCREEN', 3000);
+    paintInstall();
+    return;
+  }
+  const prompt = deferredInstall;
+  deferredInstall = null;
+  try {
+    prompt.prompt();
+    const choice = await prompt.userChoice;
+    toast(choice?.outcome === 'accepted' ? 'INSTALLING GAME VAULT' : 'INSTALL CANCELLED', 2200);
+  } catch { /* ignore */ }
+  paintInstall();
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstall = e;
+  paintInstall();
+});
+window.addEventListener('appinstalled', () => {
+  deferredInstall = null;
+  paintInstall();
+  toast('GAME VAULT INSTALLED', 2600);
+});
+window.matchMedia?.('(display-mode: standalone)').addEventListener?.('change', paintInstall);
+els.installBtn?.addEventListener('click', () => { installApp(); });
+els.installStart?.addEventListener('click', () => { installApp(); });
+
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) { paintInstall(); return; }
+  if (!import.meta.env.PROD) { paintInstall(); return; }
+  navigator.serviceWorker.register('./sw.js').then(() => paintInstall()).catch((err) => {
+    console.warn('Service worker registration failed', err);
+    paintInstall();
+  });
+}
+
+registerServiceWorker();
+setTimeout(() => { installChecking = false; paintInstall(); }, 2500);
+installChecking = true;
+paintInstall();
 
 // ---------------- Select / build panel ----------------
 function paintTabs() {

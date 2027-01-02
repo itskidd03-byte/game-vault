@@ -30,15 +30,21 @@ export function applyOrientation() {
   const phonePortrait = vh >= vw;
   const rotate = (pref === 'portrait' && !phonePortrait) || (pref === 'landscape' && phonePortrait);
   const root = document.documentElement;
+  const appW = rotate ? vh : vw;
+  const appH = rotate ? vw : vh;
   root.dataset.orientation = pref;
   root.classList.toggle('app-rotated', rotate);
-  if (rotate) {
-    root.style.setProperty('--app-w', `${vh}px`);
-    root.style.setProperty('--app-h', `${vw}px`);
-  } else {
-    root.style.removeProperty('--app-w');
-    root.style.removeProperty('--app-h');
-  }
+  // Logical app size in CSS pixels. Media queries follow the physical screen, so CSS layout uses these vars and classes.
+  root.style.setProperty('--app-w', `${appW}px`);
+  root.style.setProperty('--app-h', `${appH}px`);
+  root.style.setProperty('--vw', `${appW / 100}px`);
+  root.style.setProperty('--vh', `${appH / 100}px`);
+  root.classList.toggle('app-w760', appW <= 760);
+  root.classList.toggle('app-w720', appW <= 720);
+  root.classList.toggle('app-w640', appW <= 640);
+  root.classList.toggle('app-w520', appW <= 520);
+  root.classList.toggle('app-h560', appH <= 560);
+  root.classList.toggle('app-h460', appH <= 460);
   const changed = lastRotated !== null && lastRotated !== rotate;
   lastRotated = rotate;
   if (changed) requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));

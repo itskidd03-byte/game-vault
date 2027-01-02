@@ -1,14 +1,15 @@
 {
   "name": "game-vault",
   "private": true,
-  "version": "1.0.0",
-  "description": "Game Vault: Vicious Consequences - 3D casino games with Casino and Tycoon modes, separate mode progress, portrait and landscape play, in-app updates, rigged human characters and themed room sets",
+  "version": "1.9.0",
+  "description": "Game Vault: Vicious Consequences - a downloadable offline web app with 3D casino games, Casino and Tycoon modes, separate mode progress, portrait and landscape play, in-app updates, rigged human characters and themed room sets",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3100",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0 --port 3100",
-    "test": "node tests/test.mjs"
+    "test": "node tests/test.mjs",
+    "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {
     "chess.js": "^1.4.0",

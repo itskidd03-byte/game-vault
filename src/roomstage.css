@@ -2,7 +2,7 @@
 .r3d-stage {
   position: relative;
   width: 100%;
-  height: clamp(170px, 26vh, 240px);
+  height: clamp(170px, calc(26 * var(--vh, 1vh)), 240px);
   flex: 0 0 auto;
   border-radius: 16px;
   overflow: hidden;
@@ -47,7 +47,7 @@
 }
 .r3d-corner.tl { top: 6px; left: 6px; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: 5px; }
 .r3d-corner.tr { top: 6px; right: 6px; border-top-width: 2px; border-right-width: 2px; border-top-right-radius: 5px; }
-.mg > .r3d-stage { max-width: 980px; margin: 0 auto; height: clamp(140px, 20vh, 190px); }
+.mg > .r3d-stage { max-width: 980px; margin: 0 auto; height: clamp(140px, calc(20 * var(--vh, 1vh)), 190px); }
 .mg { flex-wrap: nowrap; }
 .mg.chess-wrap:has(> .r3d-stage) { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
 .mg.chess-wrap:has(> .r3d-stage) > .r3d-stage { flex: 0 0 100%; }
@@ -74,10 +74,9 @@
 .xgame[data-room] .xoverlay { background: rgba(4, 2, 2, 0.72); }
 .xgame[data-room] .pcard.selected, .xgame[data-room] .xbet.active { box-shadow: 0 0 0 2px color-mix(in srgb, var(--room-accent) 65%, #fff), 0 8px 20px rgba(0, 0, 0, 0.5); }
 
-@media (max-width: 640px) {
-  .r3d-stage { height: 150px; border-radius: 12px; }
-  .r3d-room { font-size: 9px; letter-spacing: 0.12em; }
-  .r3d-tag { font-size: 7px; max-width: 88%; }
-  .r3d-hint { display: none; }
-  .xgame[data-room] .xroom-inner { padding-top: 8px; }
-}
+html.app-w640 .r3d-stage {height: 150px; border-radius: 12px;}
+html.app-w640 .r3d-room {font-size: 9px; letter-spacing: 0.12em;}
+html.app-w640 .r3d-tag {font-size: 7px; max-width: 88%;}
+html.app-w640 .r3d-hint {display: none;}
+html.app-w640 .xgame[data-room] .xroom-inner {padding-top: 8px;}
+

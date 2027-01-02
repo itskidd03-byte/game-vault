@@ -10,6 +10,16 @@ Fictional casino consequences only. No real weapons, no real harm. Every injury 
 
 Open the live game: https://itskidd03-byte.github.io/game-vault/
 
+## Install as an app
+
+Game Vault is a downloadable web app. Install it on your phone or computer:
+
+- **Android or desktop:** press **INSTALL APP** on the start screen or in **SETTINGS**, or choose **Install app** in the browser menu.
+- **iPhone or iPad:** tap **Share**, then **Add to Home Screen**.
+- **If no install button appears:** open the browser menu and choose **Install app** or **Add to Home Screen**.
+
+After install, the game opens from your home screen or app list, fills the screen, and works offline. Your save stays on the device. To get a new version, press **UPDATE TO LATEST VERSION** in **SETTINGS**.
+
 1. Click **ENTER THE VAULT**.
 2. Walk in first person. Use **WASD** or arrows, hold **Shift** to run, drag to look, and press **E** near a table to sit down. Clicking a label or table also walks you in and sits you down. Press **V** or **INSPECT** to switch to third-person inspection of your body, injuries and clothes.
 3. Your hands are always visible. Lost fingers, bandages, blood and brass knuckles carry over between sessions. Visit the **MEDICAL BAY** or reset progress to heal.

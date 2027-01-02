@@ -912,7 +912,7 @@ export function mountSniper(stage, ctx) {
   function showIntro() {
     overlay.innerHTML = `
       <div class="sn-result">
-        <div class="result-card" style="width:min(560px,94vw)">
+        <div class="result-card" style="width:min(560px,calc(94 * var(--vw, 1vw)))">
           <div class="kicker">SNIPER RANGE · COVER AND KILL</div>
           <h2>DUEL SETUP</h2>
           <p>Move along your wall. Hold COVER to hide. Peek with Q / E or step out to fire. Bullets break walls:
@@ -947,7 +947,7 @@ export function mountSniper(stage, ctx) {
     const box = document.createElement('div');
     box.className = 'sn-result';
     box.innerHTML = `
-      <div class="result-card ${won ? '' : 'lose'}" style="width:min(460px,94vw)">
+      <div class="result-card ${won ? '' : 'lose'}" style="width:min(460px,calc(94 * var(--vw, 1vw)))">
         <div class="kicker">SNIPER RANGE</div>
         <h2>${won ? 'TARGET DOWN' : 'YOU ARE DOWN'}</h2>
         <p>${detail}</p>

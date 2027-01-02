@@ -51,7 +51,7 @@
 .xbet.locked { opacity: 0.4; }
 .xbanner { min-height: 18px; }
 .x2-qbox { display: flex; flex-direction: column; gap: 10px; }
-.x2-question { min-height: 58px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; padding: 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 214, 138, 0.16); font-size: clamp(17px, 2.4vw, 24px); font-weight: 900; letter-spacing: 0.04em; color: #fff3dc; text-align: center; }
+.x2-question { min-height: 58px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; padding: 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 214, 138, 0.16); font-size: clamp(17px, calc(2.4 * var(--vw, 1vw)), 24px); font-weight: 900; letter-spacing: 0.04em; color: #fff3dc; text-align: center; }
 .x2-opts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .x2-opt { padding: 12px 8px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.15); background: linear-gradient(170deg, #2c2118, #120d0a); color: #fff1d8; font-size: 16px; font-weight: 800; cursor: pointer; transition: border-color 0.12s ease, transform 0.12s ease; }
 .x2-opt:hover { border-color: #d9a54c; transform: translateY(-1px); }
@@ -256,8 +256,8 @@
 
 /* ---------- Checkmate challenge ---------- */
 .x2-chesswrap { display: flex; align-items: flex-start; justify-content: center; gap: 16px; flex-wrap: wrap; }
-.x2-chess { display: grid; grid-template-columns: repeat(8, 1fr); width: min(420px, 72vw); aspect-ratio: 1; border: 2px solid #5a3a1a; border-radius: 8px; overflow: hidden; margin: 0 auto; }
-.x2-sq { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; position: relative; cursor: pointer; font-size: clamp(18px, 4.4vw, 32px); line-height: 1; }
+.x2-chess { display: grid; grid-template-columns: repeat(8, 1fr); width: min(420px, calc(72 * var(--vw, 1vw))); aspect-ratio: 1; border: 2px solid #5a3a1a; border-radius: 8px; overflow: hidden; margin: 0 auto; }
+.x2-sq { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; position: relative; cursor: pointer; font-size: clamp(18px, calc(4.4 * var(--vw, 1vw)), 32px); line-height: 1; }
 .x2-sq.light { background: #c9b28b; }
 .x2-sq.dark { background: #5a3824; }
 .x2-sq.sel { box-shadow: inset 0 0 0 3px #ffd27a; }
@@ -329,7 +329,7 @@
 
 /* ---------- Matchstick Madness ---------- */
 .x2-matchwrap { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
-.x2-mdigit { position: relative; width: clamp(86px, 20vw, 124px); height: clamp(150px, 34vw, 214px); }
+.x2-mdigit { position: relative; width: clamp(86px, calc(20 * var(--vw, 1vw)), 124px); height: clamp(150px, calc(34 * var(--vw, 1vw)), 214px); }
 .x2-match { position: absolute; border: 0; padding: 0; border-radius: 4px; background: rgba(255, 255, 255, 0.05); cursor: pointer; }
 .x2-match.on { background: linear-gradient(180deg, #ffcf7a, #ff9f3a); box-shadow: 0 0 8px rgba(255, 170, 60, 0.65); }
 .x2-match.off { background: rgba(255, 255, 255, 0.06); }
@@ -401,28 +401,27 @@ body[data-table="money"] .x2-panel { background: linear-gradient(160deg, rgba(30
 body[data-table="velvet"] .x2-panel { background: linear-gradient(160deg, rgba(34, 10, 20, 0.94), rgba(10, 4, 8, 0.97)); }
 
 /* ---------- Responsive ---------- */
-@media (max-width: 640px) {
-  .x2-panel { padding: 10px; gap: 9px; }
-  .x2-coinrow { gap: 8px; }
-  .x2-scene { width: 130px; height: 120px; }
-  .x2-scene .c3d-wrap { width: 86px; height: 86px; }
-  .x2-cups { gap: 6px; }
-  .x2-cup { width: 76px; height: 96px; }
-  .x2-combogrid { grid-template-columns: repeat(2, 1fr); }
-  .x2-goldrow { grid-template-columns: repeat(4, 1fr); gap: 5px; }
-  .x2-goldcoin .c3d { width: 42px; height: 42px; }
-  .x2-shellcoin { width: 78px; height: 92px; margin-left: -39px; }
-  .x2-river { grid-template-columns: 1fr; }
-  .x2-water { min-height: 90px; }
-  .x2-gearbtn, .x2-gearcell { width: 46px; height: 46px; }
-  .x2-gear { width: 34px; height: 34px; }
-  .x2-chesswrap { flex-direction: column; align-items: center; }
-  .xchess-side { max-width: 100%; width: 100%; }
-  .x2-opt { font-size: 14px; padding: 10px 6px; }
-  .x2-question { font-size: 17px; }
-  .x2-betrow.three { grid-template-columns: 1fr; }
-  .x2-coinrow.wrap { gap: 6px; }
-  .x2-valcoin { width: 54px; height: 54px; }
-  .x2-shells { height: 136px; }
-  .exp2-head-grid { grid-template-columns: 1fr; }
-}
+html.app-w640 .x2-panel {padding: 10px; gap: 9px;}
+html.app-w640 .x2-coinrow {gap: 8px;}
+html.app-w640 .x2-scene {width: 130px; height: 120px;}
+html.app-w640 .x2-scene .c3d-wrap {width: 86px; height: 86px;}
+html.app-w640 .x2-cups {gap: 6px;}
+html.app-w640 .x2-cup {width: 76px; height: 96px;}
+html.app-w640 .x2-combogrid {grid-template-columns: repeat(2, 1fr);}
+html.app-w640 .x2-goldrow {grid-template-columns: repeat(4, 1fr); gap: 5px;}
+html.app-w640 .x2-goldcoin .c3d {width: 42px; height: 42px;}
+html.app-w640 .x2-shellcoin {width: 78px; height: 92px; margin-left: -39px;}
+html.app-w640 .x2-river {grid-template-columns: 1fr;}
+html.app-w640 .x2-water {min-height: 90px;}
+html.app-w640 .x2-gearbtn, html.app-w640 .x2-gearcell {width: 46px; height: 46px;}
+html.app-w640 .x2-gear {width: 34px; height: 34px;}
+html.app-w640 .x2-chesswrap {flex-direction: column; align-items: center;}
+html.app-w640 .xchess-side {max-width: 100%; width: 100%;}
+html.app-w640 .x2-opt {font-size: 14px; padding: 10px 6px;}
+html.app-w640 .x2-question {font-size: 17px;}
+html.app-w640 .x2-betrow.three {grid-template-columns: 1fr;}
+html.app-w640 .x2-coinrow.wrap {gap: 6px;}
+html.app-w640 .x2-valcoin {width: 54px; height: 54px;}
+html.app-w640 .x2-shells {height: 136px;}
+html.app-w640 .exp2-head-grid {grid-template-columns: 1fr;}
+
